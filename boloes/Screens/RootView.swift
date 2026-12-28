@@ -26,26 +26,39 @@ struct RootView: View {
                 GeometryReader { geo in
                     ZStack {
                         HomeView(state: stack, height: geo.size.height + 200, open: open, create: create)
-                            .allowsHitTesting(openID == nil)
-                            .accessibilityHidden(openID != nil)
+                            .allowsHitTesting(openID == nil && slip == nil)
+                            .accessibilityHidden(openID != nil || slip != nil)
                         if let id = openID, store[id] != nil {
                             BolaoView(id: id, state: stack, landing: landing, renaming: renaming, ripping: ripping,
                                       scrolledPast: $scrolledPast,
-                                      add: { slip = Slip(kind: .new(id)) },
-                                      edit: { slip = Slip(kind: .edit(id, $0)) },
+                                      add: { open(Slip(kind: .new(id), from: stack.tops[StackState.add])) },
+                                      edit: { open(Slip(kind: .edit(id, $0), from: stack.tops[$0])) },
                                       strike: strike)
-                                .offset(y: lift)
-                                .offset(x: stack.pullBack * 0.4)
+                                .coordinateSpace(.named(Landing.space))
+                                .offset(y: slip == nil ? lift : geo.size.height + 200)
+                                .offset(x: slip == nil ? stack.pullBack * 0.4 : 0)
                                 .overlay(alignment: .leading) { backEdge }
+                                .allowsHitTesting(slip == nil)
+                                .accessibilityHidden(slip != nil)
                                 .id(id)
                         }
+                        if let slip {
+                            SlipView(kind: slip.kind, name: slipName(slip), start: slipStart(slip),
+                                     taken: slipTaken(slip)) { save(slip, $0, from: $1) }
+                                .offset(x: stack.pullBack * 0.4)
+                                .overlay(alignment: .leading) { backEdge }
+                                .id(slip.id)
+                                .transition(slipTransition(slip, height: geo.size.height + 200))
+                                .zIndex(1)
+                        }
                     }
+                    .accessibilityAction(.escape, back)
                 }
-                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY + 12 } action: { stack.rest = $0 }
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY + StackState.margin } action: { stack.rest = $0 }
                 .ignoresSafeArea(.keyboard)
                 .background(Color.desk.ignoresSafeArea())
                 .navigationTitle(title)
-                .toolbarTitleDisplayMode(openID == nil ? .inlineLarge : .inline)
+                .toolbarTitleDisplayMode(openID == nil && slip == nil ? .inlineLarge : .inline)
                 .toolbar { toolbar }
             }
             .overlay(alignment: .bottom) { if let toast { ToastView(toast: toast) { self.toast = nil }.id(toast.id) } }
@@ -56,14 +69,11 @@ struct RootView: View {
                     .transition(.opacity)
             }
         }
-        .sheet(item: $slip) { slip in
-            SlipView(kind: slip.kind, title: slipTitle(slip), name: slipName(slip), start: slipStart(slip),
-                     taken: slipTaken(slip)) { save(slip, $0, from: $1) }
-        }
         .background(SceneReader { scene = $0 })
     }
 
     private var title: String {
+        if let slip { return slipTitle(slip) }
         guard let openID else { return "Bolões" }
         return scrolledPast ? store[openID]?.name.uppercased() ?? "" : ""
     }
@@ -74,25 +84,27 @@ struct RootView: View {
             .gesture(DragGesture(minimumDistance: 8)
                 .onChanged { stack.pullBack = max(0, $0.translation.width) }
                 .onEnded {
-                    if $0.translation.width > 90 || $0.velocity.width > 500 { close() } else { withAnimation(.slide) { stack.pullBack = 0 } }
+                    if $0.translation.width > 90 || $0.velocity.width > 500 { back() } else { withAnimation(.slide) { stack.pullBack = 0 } }
                 })
             .accessibilityHidden(true)
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        if let id = openID {
+        if openID != nil || slip != nil {
             ToolbarItem(placement: .topBarLeading) {
-                Button("Voltar", systemImage: "chevron.backward") { Feel.key(); close() }
+                Button("Voltar", systemImage: "chevron.backward") { Feel.key(); back() }
             }
+        }
+        if slip == nil, let id = openID {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu("Mais opções", systemImage: "ellipsis") {
                     Button("Renomear", systemImage: "pencil") { renaming += 1 }
                     Button("Rasgar bolão", systemImage: "trash", role: .destructive) { rip(id) }
                 }
             }
-        } else if store.hasGames {
+        } else if slip == nil, store.hasGames {
             ToolbarItem(placement: .topBarTrailing) {
-                Button("Conferir") { slip = Slip(kind: .draw) }
+                Button("Conferir") { Feel.key(); open(Slip(kind: .draw)) }
             }
         }
     }
@@ -121,6 +133,10 @@ struct RootView: View {
         store.boloes.append(bolao)
         stack.tops[bolao.id] = top
         open(bolao.id)
+    }
+
+    private func back() {
+        if slip != nil { closeSlip() } else { close() }
     }
 
     private func close() {
@@ -183,6 +199,28 @@ struct RootView: View {
 
     // MARK: Play slip
 
+    /// The slip takes the stage the way a receipt does: everything else drops off the bottom.
+    private func open(_ new: Slip) {
+        guard slip == nil else { return }
+        toast = nil
+        withAnimation(reduceMotion ? nil : .slide) { slip = new; stack.fallen = true }
+    }
+
+    /// It rises from whatever was tapped and leaves off the bottom, or comes and goes past the button in the bar.
+    private func slipTransition(_ slip: Slip, height: CGFloat) -> AnyTransition {
+        guard let from = slip.from else { return .offset(y: -height) }
+        return .asymmetric(insertion: .offset(y: from - stack.rest).combined(with: .opacity.animation(.linear(duration: 0.08))),
+                           removal: .offset(y: height))
+    }
+
+    private func closeSlip() {
+        withAnimation(reduceMotion ? nil : .slide) {
+            slip = nil
+            stack.pullBack = 0
+            if openID == nil { stack.fallen = false }
+        }
+    }
+
     private func bolao(_ slip: Slip) -> Bolao? {
         switch slip.kind {
         case .new(let id), .edit(let id, _): store[id]
@@ -214,9 +252,7 @@ struct RootView: View {
         let game: Game, id: Bolao.ID
         switch slip.kind {
         case .draw:
-            self.slip = nil
-            toast = nil
-            withAnimation(.easeOut(duration: 0.25)) { check = Check(draw: numbers) }
+            withAnimation(.easeOut(duration: 0.25)) { self.slip = nil; check = Check(draw: numbers) }
             return
         case .new(let bolao): (id, game) = (bolao, Game(numbers: numbers))
         case .edit(let bolao, let old): (id, game) = (bolao, Game(id: old, numbers: numbers))
@@ -227,14 +263,15 @@ struct RootView: View {
         store.update(id) { bolao in
             if let i = bolao.games.firstIndex(where: { $0.id == game.id }) { bolao.games[i] = game } else { bolao.games.append(game) }
         }
-        guard flies, let scene else { self.slip = nil; return }
+        guard flies, let scene else { closeSlip(); return }
         Task {
-            // The receipt behind the sheet lays out first, so the numbers know where to land.
+            // The receipt lays out while it is still off screen, so the numbers know where to land.
             try? await Task.sleep(for: .milliseconds(80))
-            self.slip = nil
+            closeSlip()
+            let stage = stack.rest - StackState.margin
             let flight = numbers.compactMap { n -> Flight.Number? in
                 guard let start = from[n], let end = state.frames[n], end != .zero else { return nil }
-                return .init(value: n, from: start, to: CGPoint(x: end.midX, y: end.midY))
+                return .init(value: n, from: start, to: CGPoint(x: end.midX, y: end.midY + stage))
             }
             await Flight.launch(flight, in: scene) { n in
                 state.waiting.remove(n)
@@ -259,6 +296,8 @@ struct Slip: Identifiable {
     enum Kind { case new(Bolao.ID), edit(Bolao.ID, Game.ID), draw }
     let id = UUID()
     var kind: Kind
+    /// Where on screen it was asked for.
+    var from: CGFloat?
 }
 
 /// Hands over the window scene that hosts this view.

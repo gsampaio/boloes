@@ -2,7 +2,9 @@ import SwiftUI
 
 /// Where the paper is while it moves between the stack and an open bolão.
 @Observable final class StackState {
-    static let blank = UUID()
+    static let blank = UUID(), add = UUID()
+    /// Space between the bar and the paper.
+    static let margin: CGFloat = 12
     /// Cards have dropped off the bottom of the screen.
     var fallen = false
     /// The card that is open, or on its way back.
@@ -43,7 +45,7 @@ struct HomeView: View {
             }
             .frame(maxWidth: .infinity)
             .frame(height: CGFloat(store.boloes.count) * Self.gap + 150, alignment: .top)
-            .padding(.top, 12)
+            .padding(.top, StackState.margin)
         }
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.always)

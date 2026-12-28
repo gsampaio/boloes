@@ -114,7 +114,7 @@ final class PrinterScene: NSObject, MTKViewDelegate {
     }
 
     func feed(_ ms: Double) async throws {
-        let a = fed, b = roll.total, steps = max(2, Int((b - a) / 11))
+        let a = fed, b = roll.total + PaperRoll.lead, steps = max(2, Int((b - a) / 11))
         var shown = -1
         try await tween(ms) { [self] k in
             let s = Int(k * Double(steps))
@@ -192,7 +192,7 @@ final class PrinterScene: NSObject, MTKViewDelegate {
 
     // MARK: Touch
 
-    var maxScroll: CGFloat { max(0, roll.total - 430) }
+    var maxScroll: CGFloat { max(0, fed - 430) }
 
     func touchBegan(_ point: CGPoint) { grab = (point, turn, scrollGoal) }
     func touchMoved(_ point: CGPoint) {

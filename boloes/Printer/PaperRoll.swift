@@ -6,6 +6,8 @@ import UIKit
 final class PaperRoll {
     static let width: CGFloat = 334, window: CGFloat = 1280, scale: CGFloat = 3
     private static let inner: CGFloat = 266
+    /// Paper between the print head and the cutter. Feeding this much extra brings the last line out into view.
+    static let lead: CGFloat = 32
 
     final class Line {
         let title: String, numbers: [Int], hits: [Int]
@@ -40,7 +42,12 @@ final class PaperRoll {
     func head(_ draw: [Int]) { append(.head(draw), 172) }
     func line(_ line: Line) { append(.line(line), 45 + 33 * CGFloat((line.numbers.count + 7) / 8)) }
     func foot(winners: [Line], best: Int) { append(.foot(winners: winners, best: best), 216 + CGFloat(winners.count) * 50) }
-    private func append(_ block: Block, _ height: CGFloat) { blocks.append((block, height)); total += height }
+    private func append(_ block: Block, _ height: CGFloat) {
+        // Blank paper fed past the last block may already be painted.
+        touched.append(Int(total)..<Int(total + height + 1))
+        blocks.append((block, height))
+        total += height
+    }
 
     // MARK: Painting
 

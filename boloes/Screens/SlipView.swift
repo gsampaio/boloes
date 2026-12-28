@@ -3,13 +3,11 @@ import SwiftUI
 /// The play slip: pale paper, numbers in brackets, filled with a pen.
 struct SlipView: View {
     var kind: Slip.Kind
-    var title: String
     var name: String
     var start: [Int]
     var taken: [[Int]]
     var save: ([Int], [Int: CGPoint]) -> Void
 
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var picked: Set<Int> = []
     @State private var quickSize: Int?
@@ -28,22 +26,13 @@ struct SlipView: View {
     private var limit: Int { isDraw ? Lottery.drawSize : Lottery.gameSizes.upperBound }
 
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
-                ticket.frame(maxWidth: 410, maxHeight: isDraw ? 540 : 650)
-                Spacer(minLength: 8)
-                controls
-            }
-            .padding(.horizontal, 8)
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button(role: .close) { dismiss() } }
-            }
+        VStack(spacing: 0) {
+            ticket.frame(maxWidth: 410, maxHeight: isDraw ? 540 : 650)
+            Spacer(minLength: 8)
+            controls
         }
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
-        .presentationBackground(Color.sheet)
+        .padding(.horizontal, 8).padding(.top, StackState.margin)
+        .frame(maxWidth: .infinity)
         .onAppear { picked = Set(start) }
         .onDisappear { filling?.cancel() }
         .task {

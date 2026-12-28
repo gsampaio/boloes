@@ -53,6 +53,8 @@ struct NumberGrid: View {
 
 /// Numbers in flight: hidden on the receipt until each one lands.
 @Observable final class Landing {
+    /// Places are measured on the receipt itself, so they hold while it is still moving.
+    nonisolated static let space = "receipt"
     var waiting: Set<Int>
     @ObservationIgnored var frames: [Int: CGRect] = [:]
     init(_ numbers: [Int]) { waiting = Set(numbers) }
@@ -81,7 +83,7 @@ private struct PrintedNumber: View {
             } keyframes: { _ in
                 KeyframeTrack { MoveKeyframe(hidden ? 1 : 0.7); SpringKeyframe(1, duration: 0.3, spring: .bouncy) }
             }
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { landing?.frames[n] = $0 }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Landing.space)) } action: { landing?.frames[n] = $0 }
     }
 }
 

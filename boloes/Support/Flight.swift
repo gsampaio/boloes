@@ -1,7 +1,7 @@
 import UIKit
 
 /// Numbers that lift off the play slip and land on the receipt.
-/// They cross the edge of the sheet, so they live in a window above everything.
+/// They leave one paper for another, so they live in a window above everything.
 enum Flight {
     struct Number { var value: Int; var from: CGPoint; var to: CGPoint }
 

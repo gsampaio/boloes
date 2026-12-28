@@ -31,7 +31,7 @@ struct BolaoView: View {
                     }
                     .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { state.openTop = $0 }
                     .frame(maxWidth: .infinity)
-                    .padding(.top, 12).padding(.bottom, 90)
+                    .padding(.top, StackState.margin).padding(.bottom, 90)
                 }
                 .scrollIndicators(.hidden)
                 .scrollClipDisabled(ripping)
@@ -83,6 +83,7 @@ struct BolaoView: View {
                 GameRow(game: game, draw: store.draw, landing: landing?.game == game.id ? landing?.state : nil,
                         edit: { edit(game.id) }, strike: { strike(game) })
                     .id(game.id)
+                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { state.tops[game.id] = $0 }
                     .transition(.opacity)
             }
 
@@ -102,6 +103,7 @@ struct BolaoView: View {
                     .frame(maxWidth: .infinity, minHeight: 54).contentShape(.rect)
             }
             .buttonStyle(.plain)
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { state.tops[StackState.add] = $0 }
 
             if !bolao.games.isEmpty { ReceiptTotal(name: bolao.name, games: bolao.games) }
         }

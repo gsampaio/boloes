@@ -15,7 +15,6 @@ extension UIColor {
 /// The two papers (receipt and play slip) and what is printed on them.
 enum Ink {
     static let desk = UIColor.pair(0xececf1, 0x000000)
-    static let sheet = UIColor.pair(0xececf1, 0x1c1c1e)
     static let paper = UIColor.pair(0xffffff, 0x232528)
     static let ink = UIColor.pair(0x1d1f22, 0xf0f0ec)
     static let muted = UIColor.pair(0x5f6266, 0xa3a7ab)
@@ -30,7 +29,7 @@ enum Ink {
 }
 
 extension Color {
-    static let desk = Color(Ink.desk), sheet = Color(Ink.sheet), paper = Color(Ink.paper), ink = Color(Ink.ink), muted = Color(Ink.muted)
+    static let desk = Color(Ink.desk), paper = Color(Ink.paper), ink = Color(Ink.ink), muted = Color(Ink.muted)
     static let printBlue = Color(Ink.blue), wave = Color(Ink.wave), field = Color(Ink.field)
     static let slipNumber = Color(Ink.number), pen = Color(Ink.pen), go = Color(Ink.go), ring = Color(Ink.red)
 }
