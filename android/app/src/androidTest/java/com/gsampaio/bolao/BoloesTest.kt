@@ -231,6 +231,30 @@ class BoloesTest {
         ui.onNodeWithContentDescription("60").assertIsNotSelected()
     }
 
+    @Test fun clearingForgetsTheCheckedDraw() = demo {
+        button("Conferir").performClick()
+        button("Limpar").assertIsNotEnabled()
+        mark(5, 19, 34, 42, 54, 55)
+        button("Conferir").performClick()
+        waitFor(hasContentDescription("Pular"), 12000)
+        tap("Pular")
+        waitFor(hasContentDescription("Impressora. 6 acertos Sena"), 12000)
+        tap("Guardar")
+        waitFor(hasText("Conferir"))
+        button("Conferir").performClick()
+        ui.onNodeWithContentDescription("54").assertIsSelected()
+        button("Limpar").assertIsEnabled().performClick()
+        ui.onNodeWithContentDescription("54").assertIsNotSelected()
+        button("Limpar").assertIsNotEnabled()
+        button("Conferir").assertIsNotEnabled()
+        tap("Voltar")
+        button("Conferir").performClick()
+        ui.onNodeWithContentDescription("54").assertIsNotSelected()
+        // Asking once must not wipe what is marked afterwards.
+        mark(1)
+        ui.onNodeWithContentDescription("1").assertIsSelected()
+    }
+
     @Test fun printerResumesInLandscapeAndExposesEveryGameForReading() = demo { activity ->
         button("Conferir").performClick()
         mark(1, 2, 3, 4, 5, 6)

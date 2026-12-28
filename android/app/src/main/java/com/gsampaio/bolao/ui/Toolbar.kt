@@ -18,8 +18,8 @@ import com.gsampaio.bolao.ui.theme.LocalInk
 
 @Composable
 fun Toolbar(
-    title: String, home: Boolean, receipt: Boolean, canCheck: Boolean, enabled: Boolean,
-    back: () -> Unit, rename: () -> Unit, rip: () -> Unit, check: () -> Unit,
+    title: String, home: Boolean, receipt: Boolean, draw: Boolean, canCheck: Boolean, canClear: Boolean, enabled: Boolean,
+    back: () -> Unit, rename: () -> Unit, rip: () -> Unit, check: () -> Unit, clear: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     val ink = LocalInk.current
@@ -61,6 +61,13 @@ fun Toolbar(
                         onClick = { menu = false; rip() },
                     )
                 }
+            }
+            draw -> TextButton(
+                onClick = clear,
+                enabled = enabled && canClear,
+                colors = ButtonDefaults.textButtonColors(contentColor = ink.go),
+            ) {
+                Text("Limpar", fontSize = 15.sp)
             }
             home && canCheck -> FilledTonalButton(
                 onClick = check,

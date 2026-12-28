@@ -28,10 +28,10 @@ A *bolão* is a group of people who play the lottery together. Each group gets a
 
 - Mark 6 to 20 numbers from 1 to 60, or choose a size under **Surpresinha** for a random game. The slip shows the odds of hitting all six. **Guardar** prints the game and updates the total.
 - Tap a game to edit it. Swipe across it to strike it out. The receipt menu lets you rename the group or tear up the whole receipt. Tap **Desfazer** to undo a removal.
-- Tap **Conferir** and enter the six drawn numbers. The printer checks games from fewest to most hits. A game with more than six numbers can win several prizes at once.
+- Tap **Conferir** and enter the six drawn numbers, or mark the box under **Último resultado** to fill in the latest draw. **Limpar** wipes the numbers and forgets the last checked draw. The printer checks games from fewest to most hits. A game with more than six numbers can win several prizes at once.
 - Tap **Pular** on the printer to skip ahead. Drag sideways to turn it, or scroll the finished roll to read earlier games. **Guardar** tears off the paper. Closing before the result is known keeps the previous draw.
 
-There are no accounts or network requests. Each app keeps the games and last completed draw in a private local JSON file. The platforms share the file format. Your data stays on the device where you entered it.
+There are no accounts. The only network request goes to Caixa's public results service when you open **Conferir**, and it carries nothing about you or your games. Without a connection you can still mark the numbers yourself. Each app keeps the games and last completed draw in a private local JSON file. The platforms share the file format. Your data stays on the device where you entered it.
 
 ## Running on Android
 
@@ -68,7 +68,7 @@ The iPhone app uses SwiftUI and Metal. On both platforms, the receipt stack, ope
 
 | Component | Android | iPhone |
 | --- | --- | --- |
-| Games, cost, odds, prizes and storage | [model](android/app/src/main/java/com/gsampaio/bolao/model) | [Model](ios/boloes/Model) |
+| Games, cost, odds, prizes, storage and latest draw | [model](android/app/src/main/java/com/gsampaio/bolao/model) | [Model](ios/boloes/Model) |
 | Screens, paper and motion | [ui](android/app/src/main/java/com/gsampaio/bolao/ui) | [Screens](ios/boloes/Screens), [Paper](ios/boloes/Paper) |
 | Printer geometry, roll and coins | [printer](android/app/src/main/java/com/gsampaio/bolao/printer) | [Printer](ios/boloes/Printer) |
 | Lighting and materials | [OpenGL ES shaders](android/app/src/main/res/raw) | [Metal shaders](ios/boloes/Printer/Shaders.metal) |

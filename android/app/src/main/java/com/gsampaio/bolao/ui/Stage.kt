@@ -59,6 +59,8 @@ fun Stage(book: PoolBook, contents: Contents) {
     val slip = editing ?: outgoing
     var check by rememberSaveable { mutableStateOf<IntArray?>(null) }
     var rename by remember { mutableIntStateOf(0) }
+    var clears by remember { mutableIntStateOf(0) }
+    var marked by remember { mutableStateOf(false) }
     var ripping by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var landing by remember { mutableStateOf<Landing?>(null) }
@@ -115,6 +117,8 @@ fun Stage(book: PoolBook, contents: Contents) {
         book.dismissUndo()
         landing = null
         flying = false
+        clears = 0
+        marked = false
         slipFrom = from - stage.value.y - 12 * density
         editing = key
         busy = true
@@ -231,7 +235,7 @@ fun Stage(book: PoolBook, contents: Contents) {
                 .then(if (check != null) Modifier.clearAndSetSemantics { } else Modifier)
         ) {
             Toolbar(
-                title, home, pool != null && slip == null, contents.hasGames, enabled,
+                title, home, pool != null && slip == null, slip == DRAW, contents.hasGames, marked, enabled,
                 back = { feedback.play(Sound.KEY); back() },
                 rename = { rename++ },
                 rip = {
@@ -242,6 +246,12 @@ fun Stage(book: PoolBook, contents: Contents) {
                     ripping = true
                 },
                 check = { feedback.play(Sound.KEY); showSlip(DRAW) },
+                clear = {
+                    feedback.play(Sound.KEY)
+                    clears++
+                    // Forget it on the receipts too, so it doesn't come back next time.
+                    book.change { it.copy(draw = null) }
+                },
             )
             BoxWithConstraints(
                 Modifier.fillMaxSize().onGloballyPositioned { stage.value = it.positionInRoot() }.clipToBounds()
@@ -296,6 +306,10 @@ fun Stage(book: PoolBook, contents: Contents) {
                                 name = if (draw) "resultado" else pool?.name.orEmpty().lowercase(Words.locale),
                                 start = if (draw) contents.draw.orEmpty() else old?.numbers.orEmpty(),
                                 taken = pool?.games.orEmpty().filter { it.id != key }.map { it.numbers },
+                                latest = book.latest,
+                                fetch = book::fetchLatest,
+                                clears = clears,
+                                onMarked = { marked = it },
                                 save = { numbers, centers -> save(numbers, centers) },
                             )
                         }

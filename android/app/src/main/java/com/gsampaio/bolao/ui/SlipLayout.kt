@@ -44,7 +44,7 @@ internal fun SlipLayout(
                 BoxWithConstraints(modifier) {
                     val height = when {
                         split -> maxHeight.coerceAtLeast(278.dp)
-                        draw -> maxHeight.coerceIn(389.dp, 540.dp)
+                        draw -> maxHeight.coerceIn(425.dp, 540.dp)
                         else -> maxHeight.coerceIn(513.dp, 650.dp)
                     }
                     Column(Modifier.verticalScroll(rememberScrollState())) {

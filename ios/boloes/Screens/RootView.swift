@@ -49,7 +49,7 @@ struct RootView: View {
                         }
                         if let slip {
                             SlipView(kind: slip.kind, name: slipName(slip), start: slipStart(slip),
-                                     taken: slipTaken(slip)) { save(slip, $0, from: $1) }
+                                     taken: slipTaken(slip), forget: { store.draw = nil }) { save(slip, $0, from: $1) }
                                 .offset(x: stack.shift, y: slipPull * (slip.from == nil ? -1 : 1) * (geo.size.height + 200))
                                 .overlay(alignment: .leading) { backEdge(geo.size.width) }
                                 .id(slip.id)

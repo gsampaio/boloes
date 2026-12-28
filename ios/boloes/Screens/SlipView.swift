@@ -6,6 +6,8 @@ struct SlipView: View {
     var name: String
     var start: [Int]
     var taken: [[Int]]
+    /// The saved result was wiped off the slip.
+    var forget: () -> Void
     var save: ([Int], [Int: CGPoint]) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -18,7 +20,11 @@ struct SlipView: View {
     @State private var refused: Int?
     @State private var filling: Task<Void, Never>?
     @State private var cells = CellFrames()
+    @State private var latest = Latest.loading
+    /// The latest result is being marked, number by number.
+    @State private var copying = false
 
+    private enum Latest: Equatable { case loading, failed, ready(LatestDraw) }
     struct Wave: Equatable { var count = 0; var column = 0 }
     final class CellFrames { var centers: [Int: CGPoint] = [:] }
 
@@ -40,6 +46,14 @@ struct SlipView: View {
             guard isDraw, (try? await Task.sleep(for: .milliseconds(700))) != nil else { return }
             _ = PrinterGPU.shared
         }
+        .task { if isDraw { await fetchLatest() } }
+        .toolbar {
+            if isDraw {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Limpar", action: wipe).disabled(picked.isEmpty)
+                }
+            }
+        }
     }
 
     private var ticket: some View {
@@ -54,11 +68,14 @@ struct SlipView: View {
             VStack(alignment: .leading, spacing: 0) {
                 prompt(isDraw ? "Marque as 6 dezenas sorteadas" : "Marque de \(Lottery.gameSizes.lowerBound) a \(limit) números")
                 numbers
-                if !isDraw {
+                if isDraw {
+                    prompt("Último resultado")
+                    latestResult
+                } else {
                     prompt("Surpresinha: quantos números?")
                     quickPick
+                    void
                 }
-                void
             }
             .background(Color.field)
             .padding([.horizontal, .bottom], 7)
@@ -113,17 +130,40 @@ struct SlipView: View {
     }
 
     private var void: some View {
-        Button(action: clear) {
+        option("Para anular este jogo, marque ao lado", on: voiding, action: clear)
+            .disabled(picked.isEmpty)
+            .accessibilityLabel("Anular jogo")
+    }
+
+    @ViewBuilder private var latestResult: some View {
+        switch latest {
+        case .loading:
+            option("Buscando na Caixa…", on: nil) {}.disabled(true)
+        case .failed:
+            option("Não foi possível buscar. Tentar de novo", on: nil) {
+                Feel.key()
+                latest = .loading
+                Task { await fetchLatest() }
+            }
+        case .ready(let draw):
+            let marked = copying || picked == Set(draw.numbers)
+            option("Concurso \(draw.contest), \(draw.date)", on: marked) { if !marked { copy(draw) } }
+                .accessibilityLabel(Text(verbatim: "Usar o resultado do concurso \(draw.contest), \(draw.date)"))
+                .accessibilityAddTraits(marked ? .isSelected : [])
+        }
+    }
+
+    /// A printed line with a box to mark at the end, unless there is nothing to mark yet.
+    private func option(_ text: String, on: Bool?, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
             HStack {
-                Text("Para anular este jogo, marque ao lado").font(.slip(15)).foregroundStyle(Color.ink)
+                Text(verbatim: text).font(.slip(15)).foregroundStyle(Color.ink)
                 Spacer()
-                SlipMark(text: "[    ]", variant: 1, on: voiding, color: .slipNumber).frame(width: 44)
+                if let on { SlipMark(text: "[    ]", variant: 1, on: on, color: .slipNumber).frame(width: 44) }
             }
             .padding(.leading, 26).padding(.trailing, 10).frame(height: 46).contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .disabled(picked.isEmpty)
-        .accessibilityLabel("Anular jogo")
     }
 
     private var controls: some View {
@@ -151,8 +191,17 @@ struct SlipView: View {
         return "\(picked.count) números, chance de 1 em \(Lottery.odds(size: picked.count).formatted(.number.locale(Words.locale)))"
     }
 
+    private func fetchLatest() async {
+        do {
+            latest = .ready(try await LatestDraw.fetch())
+        } catch {
+            if !Task.isCancelled { latest = .failed }
+        }
+    }
+
     private func tap(_ n: Int) {
         filling?.cancel()
+        copying = false
         refusal = nil
         if picked.remove(n) != nil { Feel.key(); return }
         guard picked.count < limit else { return refuse("No máximo \(limit) números", cell: n) }
@@ -169,14 +218,23 @@ struct SlipView: View {
     }
 
     private func surprise(_ size: Int) {
+        quickSize = size
+        fill(Lottery.randomGame(size: size), column: (size - 6) % 10 + 1)
+    }
+
+    private func copy(_ draw: LatestDraw) {
+        copying = true
+        fill(draw.numbers, column: 10)
+    }
+
+    /// Marks the numbers one by one, after a wave that starts below the given column.
+    private func fill(_ game: [Int], column: Int) {
         filling?.cancel()
         refusal = nil
-        quickSize = size
         Feel.pen()
         picked = []
-        wave = Wave(count: wave.count + 1, column: (size - 6) % 10 + 1)
-        let game = Lottery.randomGame(size: size)
-        if reduceMotion { picked = Set(game); return }
+        wave = Wave(count: wave.count + 1, column: column)
+        if reduceMotion { picked = Set(game); copying = false; return }
         filling = Task {
             try? await Task.sleep(for: .milliseconds(260))
             for (i, n) in game.enumerated() {
@@ -184,8 +242,9 @@ struct SlipView: View {
                 picked.insert(n)
                 Synth.shared.play(.pen)
                 Feel.hit(i % 7)
-                try? await Task.sleep(for: .milliseconds(size > 9 ? 85 : 120))
+                try? await Task.sleep(for: .milliseconds(game.count > 9 ? 85 : 120))
             }
+            if !Task.isCancelled { copying = false }
         }
     }
 
@@ -202,6 +261,16 @@ struct SlipView: View {
             try? await Task.sleep(for: .milliseconds(220))
             voiding = false
         }
+    }
+
+    /// Clears the result here and on the receipts, so it doesn't come back next time.
+    private func wipe() {
+        filling?.cancel()
+        copying = false
+        refusal = nil
+        Feel.key()
+        picked = []
+        forget()
     }
 
     private func finish() {

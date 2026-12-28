@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gsampaio.bolao.LocalFeedback
 import com.gsampaio.bolao.Sound
+import com.gsampaio.bolao.model.Latest
 import com.gsampaio.bolao.model.Lottery
 import com.gsampaio.bolao.model.Words
 import com.gsampaio.bolao.printer.PrinterBody
@@ -73,6 +74,11 @@ fun Slip(
     name: String,
     start: List<Int>,
     taken: List<List<Int>>,
+    latest: Latest,
+    fetch: () -> Unit,
+    /** Goes up each time the toolbar asks for a blank result. */
+    clears: Int,
+    onMarked: (Boolean) -> Unit,
     save: (List<Int>, Map<Int, Offset>) -> Unit,
 ) {
     val ink = LocalInk.current
@@ -91,8 +97,11 @@ fun Slip(
     val wave = remember { Ripple() }
     val message = refusal ?: remember(picked.size, draw) { status(picked.size, draw) }
     LaunchedEffect(draw) {
-        if (draw) withContext(Dispatchers.Default) { PrinterBody.prepare() }
+        if (!draw) return@LaunchedEffect
+        fetch()
+        withContext(Dispatchers.Default) { PrinterBody.prepare() }
     }
+    LaunchedEffect(picked.isEmpty()) { onMarked(picked.isNotEmpty()) }
     // Preserve the exact random selection across rotation, including half-inked slips.
     LaunchedEffect(pending) {
         val numbers = pending ?: return@LaunchedEffect
@@ -144,18 +153,26 @@ fun Slip(
             }
         }
     }
-    fun surprise(size: Int) {
+    fun fill(numbers: List<Int>, column: Int) {
         interrupt()
-        quickSize = size
         feedback.play(Sound.PEN)
         picked = intArrayOf()
-        pending = Lottery.randomGame(size).toIntArray()
+        pending = numbers.toIntArray()
         if (still) return
-        wave.column = (size - 6) % 10
+        wave.column = column
         scope.launch {
             wave.time.snapTo(0f)
             wave.time.animateTo(700f, tween(700, easing = LinearEasing))
         }
+    }
+    fun surprise(size: Int) {
+        quickSize = size
+        fill(Lottery.randomGame(size), (size - 6) % 10)
+    }
+    LaunchedEffect(clears) {
+        if (clears == 0) return@LaunchedEffect
+        interrupt()
+        picked = intArrayOf()
     }
     fun clear() {
         interrupt()
@@ -196,7 +213,23 @@ fun Slip(
             }
         },
         options = {
-            if (!draw) {
+            if (draw) {
+                Prompt("Último resultado")
+                when (latest) {
+                    Latest.Loading -> Option("Buscando na Caixa…", null, enabled = false) {}
+                    Latest.Failed -> Option("Não foi possível buscar. Tentar de novo", null) {
+                        feedback.play(Sound.KEY)
+                        fetch()
+                    }
+                    is Latest.Ready -> {
+                        val (contest, date, numbers) = latest.draw
+                        val marked = (pending ?: picked).sorted() == numbers
+                        Option("Concurso $contest, $date", marked, "Usar o resultado do concurso $contest, $date") {
+                            if (!marked) fill(numbers, 9)
+                        }
+                    }
+                }
+            } else {
                 Prompt("Surpresinha: quantos números?")
                 repeat(2) { row ->
                     Row(Modifier.height(44.dp).fillMaxWidth().padding(end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -212,21 +245,7 @@ fun Slip(
                         }
                     }
                 }
-            }
-            Row(
-                Modifier.height(46.dp).fillMaxWidth()
-                    .clickable(enabled = picked.isNotEmpty(), role = Role.Button, onClick = { clear() })
-                    .clearAndSetSemantics {
-                        contentDescription = "Anular jogo"
-                        role = Role.Button
-                        if (picked.isEmpty()) disabled()
-                        onClick { if (picked.isNotEmpty()) clear(); true }
-                    }.padding(start = 26.dp, end = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("Para anular este jogo, marque ao lado", Modifier.weight(1f),
-                    color = ink.text, fontFamily = LocalType.current.slipFamily.getValue(500), fontSize = 15.sp, lineHeight = 18.sp)
-                Mark("[    ]", 1, clearing, ink.number, Modifier.width(44.dp).fillMaxHeight())
+                Option("Para anular este jogo, marque ao lado", clearing, "Anular jogo", picked.isNotEmpty()) { clear() }
             }
         },
         controls = {
@@ -249,6 +268,28 @@ fun Slip(
             }
         },
     )
+}
+
+/** A printed line with a box to mark at the end, unless there is nothing to mark yet. */
+@Composable
+private fun Option(text: String, on: Boolean?, label: String = text, enabled: Boolean = true, action: () -> Unit) {
+    val ink = LocalInk.current
+    Row(
+        Modifier.height(46.dp).fillMaxWidth()
+            .clickable(enabled = enabled, role = Role.Button, onClick = action)
+            .clearAndSetSemantics {
+                contentDescription = label
+                role = Role.Button
+                if (on != null) selected = on
+                if (!enabled) disabled()
+                onClick { if (enabled) action(); enabled }
+            }.padding(start = 26.dp, end = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text, Modifier.weight(1f), color = if (on == null && !enabled) ink.muted else ink.text,
+            fontFamily = LocalType.current.slipFamily.getValue(500), fontSize = 15.sp, lineHeight = 18.sp)
+        if (on != null) Mark("[    ]", 1, on, ink.number, Modifier.width(44.dp).fillMaxHeight())
+    }
 }
 
 @Composable

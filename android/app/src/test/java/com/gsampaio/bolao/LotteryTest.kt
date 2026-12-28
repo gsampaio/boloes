@@ -3,10 +3,12 @@ package com.gsampaio.bolao
 import com.gsampaio.bolao.model.Bolao
 import com.gsampaio.bolao.model.Contents
 import com.gsampaio.bolao.model.Game
+import com.gsampaio.bolao.model.LatestDraw
 import com.gsampaio.bolao.model.Lottery
 import com.gsampaio.bolao.model.StoreJson
 import com.gsampaio.bolao.model.Words
 import com.gsampaio.bolao.model.sampleGames
+import org.json.JSONException
 import org.junit.Assert.*
 import org.junit.Test
 import java.time.Instant
@@ -94,6 +96,21 @@ class LotteryTest {
         assertEquals(Contents(), StoreJson.decode("""{"boloes":[]}"""))
         assertThrows(IllegalArgumentException::class.java) { StoreJson.decode(source.replace("5,6", "5,5")) }
         assertThrows(IllegalArgumentException::class.java) { StoreJson.decode(source.replace("5,6", "5,5.5")) }
+    }
+
+    @Test fun readsTheLatestDrawAndRefusesAnythingElse() {
+        // Trimmed from the real answer for contest 3099.
+        val source = """{"acumulado":false,"dataApuracao":"15/12/2026","id":null,
+            "dezenasSorteadasOrdemSorteio":["28","33","43","57","51","30"],
+            "listaDezenas":["28","30","33","43","51","57"],"listaDezenasSegundoSorteio":null,
+            "numero":3099,"tipoJogo":"MEGA_SENA","ultimoConcurso":true}"""
+        assertEquals(LatestDraw(3099, "15/12/2026", listOf(28, 30, 33, 43, 51, 57)), LatestDraw.decode(source))
+        assertEquals(listOf(5, 28, 33, 43, 51, 57), LatestDraw.decode(source.replace("\"30\",\"33", "\"05\",\"33")).numbers)
+        // A contest that hasn't been drawn answers with an error instead.
+        assertThrows(JSONException::class.java) { LatestDraw.decode("""{"exceptionMessage":"","message":""}""") }
+        assertThrows(IllegalArgumentException::class.java) { LatestDraw.decode(source.replace(",\"57\"]", "]")) }
+        assertThrows(IllegalArgumentException::class.java) { LatestDraw.decode(source.replace(",\"57\"]", ",\"61\"]")) }
+        assertThrows(IllegalArgumentException::class.java) { LatestDraw.decode(source.replace(",\"57\"]", ",\"51\"]")) }
     }
 
     @Test fun aColdStartDropsOnlyUnnamedEmptyDrafts() {

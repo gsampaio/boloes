@@ -6,7 +6,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -22,7 +26,11 @@ class PoolBook : ViewModel() {
     var removal by mutableStateOf<Removal?>(null)
         private set
 
+    var latest by mutableStateOf<Latest>(Latest.Loading)
+        private set
+
     private var store: JsonStore? = null
+    private var fetching: Job? = null
     private var loading = false
 
     fun load(directory: File, demo: Boolean) {
@@ -47,6 +55,22 @@ class PoolBook : ViewModel() {
                     Log.e("Bolões", "Could not open games", it)
                     error = "Não foi possível abrir os bolões."
                 }
+            }
+        }
+    }
+
+    /** A result that already arrived stays up while a newer one is looked for. */
+    fun fetchLatest() {
+        if (fetching?.isActive == true) return
+        if (latest !is Latest.Ready) latest = Latest.Loading
+        fetching = viewModelScope.launch {
+            try {
+                latest = Latest.Ready(withContext(Dispatchers.IO) { LatestDraw.fetch() })
+            } catch (stopped: CancellationException) {
+                throw stopped
+            } catch (failure: Exception) {
+                Log.w("Bolões", "Could not fetch the latest draw", failure)
+                if (latest !is Latest.Ready) latest = Latest.Failed
             }
         }
     }
