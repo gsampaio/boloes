@@ -46,7 +46,9 @@ cd android
 
 The installable APK is written to `app/build/outputs/apk/debug/app-debug.apk`. Run `./gradlew :app:bundleRelease` for an unsigned release bundle. Use your own Android signing key for distribution.
 
-To run the on-device suite, open [BoloesTest](android/app/src/androidTest/java/com/gsampaio/bolao/BoloesTest.kt) and run it on an emulator with system animations enabled. The tests use sample games and a temporary store.
+Android's media volume controls the pen strokes, notes and printer sounds. The ringer can stay on vibrate. To hear the effects in an emulator, start it with audio output enabled.
+
+To run the on-device suite, run the [Android test package](android/app/src/androidTest/java/com/gsampaio/bolao) in Android Studio on an emulator with system animations enabled. The tests use sample games and a temporary store.
 
 ## Running on iPhone
 

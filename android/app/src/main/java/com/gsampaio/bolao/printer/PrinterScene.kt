@@ -102,7 +102,6 @@ internal class PrinterScene(
         if (finished) {
             tearing = true
             goal = 0f
-            if (still) tear = 940f
         } else if (time < sequence.resultAt + 800) skip = true
     }
 
@@ -119,13 +118,17 @@ internal class PrinterScene(
         if (!reported && time >= sequence.resultAt) {
             reported = true
             result()
+            // Reduced motion jumps straight to the verdict. Don't replay it on rotation.
+            if (still && playback.time < sequence.finishedAt) {
+                play(if (sequence.tier == null) Sound.THUD else Sound.WIN, true)
+            }
         }
         if (tearing) {
             val previous = tear
-            tear += delta * 1000
+            tear = if (still) 940f else tear + delta * 1000
             if (previous < 260 && tear >= 260) {
-                play(Sound.RIP, true)
-                shake = .06f
+                play(Sound.RIP, !still)
+                if (!still) shake = .06f
             }
             if (!left && tear >= 940f) {
                 left = true
@@ -161,14 +164,20 @@ internal class PrinterScene(
             swaySpeed += Random.nextFloat() * .28f - .12f
             pulse = 1f
         }
-        frame.line?.let { line ->
-            if (line.last) {
-                for (j in line.matches.indices) if (passed(line.countAt(j))) {
-                    play(Sound.PEN, false)
-                    play(Sound.hit(j + 1), true)
+        // A slow frame can finish one game and already be feeding the next one.
+        if (previous.time < sequence.resultAt && time >= CheckSequence.GAMES) {
+            val first = previous.line?.index ?: 0
+            val last = frame.line?.index ?: sequence.lines.lastIndex
+            for (index in first..last) {
+                val line = sequence.lines[index]
+                if (line.last) {
+                    for (j in line.matches.indices) if (passed(line.countAt(j))) {
+                        play(Sound.PEN, false)
+                        play(Sound.hit(j + 1), true)
+                    }
+                } else if (passed(line.feedEnd)) {
+                    for (j in line.matches.indices) play(Sound.hit(j), false)
                 }
-            } else if (passed(line.feedEnd)) {
-                for (j in line.matches.indices) play(Sound.hit(j), false)
             }
         }
         if (passed(sequence.stampAt + 230)) {

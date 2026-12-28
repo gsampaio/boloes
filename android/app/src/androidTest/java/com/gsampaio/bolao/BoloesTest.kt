@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
+import android.media.AudioManager
 import androidx.activity.BackEventCompat
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
@@ -252,6 +253,19 @@ class BoloesTest {
         ui.onNodeWithText("FAMÍLIA, JOGO 2").assertExists()
         button("Guardar").performClick()
         waitFor(hasText("Conferir"))
+    }
+
+    @Test fun androidCanDecodeAndStartEveryEffectOnTheMediaStream() = demo { activity ->
+        activity.onActivity { assertEquals(AudioManager.STREAM_MUSIC, it.volumeControlStream) }
+        val effects = ui.runOnUiThread { Effects(context.cacheDir) { true } }
+        try {
+            for (sound in Sound.entries) {
+                // SoundPool returns a nonzero stream ID only when the sample starts.
+                ui.waitUntil(6000) { ui.runOnUiThread { effects.play(sound) != 0 } }
+            }
+        } finally {
+            ui.runOnUiThread { effects.release() }
+        }
     }
 
     @Test fun atomicStoreRoundTripAndUnreadableCopy() {

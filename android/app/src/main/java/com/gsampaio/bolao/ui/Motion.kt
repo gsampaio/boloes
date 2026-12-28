@@ -48,15 +48,24 @@ fun Modifier.shake(trigger: Int): Modifier {
 
 /** One clock for the numbers in the air and their squash as they touch the receipt. */
 class Landing(val game: Game, val from: Map<Int, Offset>) {
+    private val flightMillis = 760
+    private val bounceMillis = 300
     var row: LayoutCoordinates? = null
     var targets = emptyList<Offset>()
     var scale = 1f
     val clock = Animatable(0f)
 
-    fun arrival(index: Int) = 760 + index * 55
-    fun squash(index: Int): Float {
-        val t = (clock.value - arrival(index)) / 1000f
-        if (t < 0) return -1f
+    fun arrival(index: Int) = flightMillis + index * 55
+    val duration = arrival(game.numbers.lastIndex) + bounceMillis
+
+    fun progress(index: Int) = 1f + (clock.value - arrival(index)) / flightMillis
+
+    // Only hide a number while it is airborne. The spring crosses zero on rebound.
+    fun squash(index: Int): Float? {
+        val elapsed = clock.value - arrival(index)
+        if (elapsed < 0) return null
+        if (elapsed >= bounceMillis) return 0f
+        val t = elapsed / 1000f
         return .3f * exp(-14 * t) * cos(22 * t)
     }
 }
@@ -68,7 +77,7 @@ fun NumberFlight(landing: Landing, done: () -> Unit) {
     val numbers = landing.game.numbers
     LaunchedEffect(landing) {
         var landed = 0
-        val length = landing.arrival(numbers.lastIndex) + 300
+        val length = landing.duration
         landing.clock.animateTo(length.toFloat(), tween(length, easing = LinearEasing)) {
             while (landed < numbers.size && value >= landing.arrival(landed)) {
                 feedback.play(Sound.TICK, false)
@@ -79,9 +88,8 @@ fun NumberFlight(landing: Landing, done: () -> Unit) {
     }
     Canvas(Modifier.fillMaxSize()) {
         val c = drawContext.canvas.nativeCanvas
-        val time = landing.clock.value
         numbers.forEachIndexed { i, n ->
-            val k = (time - i * 55) / 760f
+            val k = landing.progress(i)
             if (k !in 0f..<1f) return@forEachIndexed
             val start = landing.from[n] ?: return@forEachIndexed
             val end = landing.targets.getOrNull(i) ?: return@forEachIndexed

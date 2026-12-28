@@ -1,21 +1,24 @@
 package com.gsampaio.bolao
 
-import android.content.Context
 import android.media.AudioAttributes
-import android.media.AudioManager
 import android.media.SoundPool
 import android.os.Looper
+import android.os.SystemClock
+import android.util.Log
+import android.util.SparseArray
 import android.view.HapticFeedbackConstants as Haptic
 import android.view.View
 import androidx.compose.runtime.staticCompositionLocalOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -27,8 +30,8 @@ import kotlin.random.Random
 val LocalFeedback = staticCompositionLocalOf<Feedback> { error("Missing feedback") }
 
 enum class Sound(val touch: Int? = null) {
-    KEY(Haptic.KEYBOARD_TAP), PRESS(Haptic.VIRTUAL_KEY), PEN(Haptic.TEXT_HANDLE_MOVE),
-    TICK(Haptic.CLOCK_TICK), FEED(Haptic.CLOCK_TICK), THUD(Haptic.LONG_PRESS),
+    KEY(Haptic.KEYBOARD_TAP), PEN(Haptic.TEXT_HANDLE_MOVE), TICK(Haptic.CLOCK_TICK),
+    PRESS(Haptic.VIRTUAL_KEY), FEED(Haptic.CLOCK_TICK), THUD(Haptic.LONG_PRESS),
     NO(Haptic.REJECT), COIN(Haptic.CLOCK_TICK), CLINK, RIP(Haptic.LONG_PRESS), WIN(Haptic.CONFIRM),
     HIT0(Haptic.KEYBOARD_TAP), HIT1(Haptic.KEYBOARD_TAP), HIT2(Haptic.KEYBOARD_TAP),
     HIT3(Haptic.KEYBOARD_TAP), HIT4(Haptic.KEYBOARD_TAP), HIT5(Haptic.KEYBOARD_TAP),
@@ -41,57 +44,106 @@ enum class Sound(val touch: Int? = null) {
 
 /** Short overlapping, synthesized effects. Haptics use the system's touch feedback settings. */
 class Feedback(private val view: View) {
-    private val manager = view.context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-    private val pool = SoundPool.Builder().setMaxStreams(14).setAudioAttributes(
-        AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-            .build()
-    ).build()
-    private val sounds = ConcurrentHashMap<Sound, Int>()
-    private val prepare = CoroutineScope(Dispatchers.Default).launch {
-        val dir = view.context.cacheDir
-        for (sound in Sound.entries) {
-            ensureActive()
-            // SoundPool reads the descriptor, so the temporary WAV can go immediately.
-            val wav = Synth.wav(sound)
-            runCatching {
-                val file = File.createTempFile("boloes", ".wav", dir)
-                try {
-                    file.writeBytes(wav)
-                    synchronized(pool) {
-                        ensureActive()
-                        sounds[sound] = pool.load(file.path, 1)
-                    }
-                } finally {
-                    file.delete()
-                }
-            }
-        }
-    }
+    private var released = false
+    private fun active() = !released && view.isAttachedToWindow && view.hasWindowFocus()
+    private val sounds = Effects(view.context.cacheDir, ::active)
 
     fun play(sound: Sound, haptic: Boolean = true) {
         if (Looper.myLooper() != Looper.getMainLooper()) {
             view.post { play(sound, haptic) }
             return
         }
-        if (!view.isAttachedToWindow || !view.hasWindowFocus()) return
+        if (!active()) return
         if (haptic) sound.touch?.let { view.performHapticFeedback(it) }
-        sounds[sound]?.let {
-            if (manager.ringerMode == AudioManager.RINGER_MODE_NORMAL) pool.play(it, 1f, 1f, 1, 0, 1f)
+        sounds.play(sound)
+    }
+
+    fun release() {
+        released = true
+        sounds.release()
+    }
+}
+
+/** Like the iOS synth, allow overlapping notes. Android's media slider controls the mix. */
+internal class Effects(cacheDir: File, private val active: () -> Boolean) {
+    private val pool = SoundPool.Builder().setMaxStreams(14).setAudioAttributes(
+        AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+    ).build()
+
+    private val loading = SparseArray<Sound>()
+    private val ready = IntArray(Sound.entries.size)
+    private val pendingUntil = LongArray(Sound.entries.size)
+    private val prepare: Job
+
+    init {
+        // load() only allocates a sample ID. Playback is safe after the decoder calls back.
+        pool.setOnLoadCompleteListener { _, id, status ->
+            val sound = loading[id] ?: return@setOnLoadCompleteListener
+            loading.remove(id)
+            if (status != 0) {
+                Log.w("Bolões", "Could not decode $sound ($status)")
+                return@setOnLoadCompleteListener
+            }
+            ready[sound.ordinal] = id
+            if (pendingUntil[sound.ordinal] > SystemClock.uptimeMillis() && active()) play(sound)
         }
+        prepare = CoroutineScope(Dispatchers.IO).launch {
+            for (sound in Sound.entries) {
+                ensureActive()
+                try {
+                    load(sound, cacheDir)
+                } catch (error: IOException) {
+                    Log.w("Bolões", "Could not prepare $sound", error)
+                }
+            }
+        }
+    }
+
+    private suspend fun load(sound: Sound, cacheDir: File) {
+        val wav = Synth.wav(sound)
+        val file = File.createTempFile("boloes", ".wav", cacheDir)
+        try {
+            file.writeBytes(wav)
+            file.inputStream().use { stream ->
+                // SoundPool duplicates the descriptor. Keep its state and callbacks on the main thread.
+                withContext(Dispatchers.Main.immediate) {
+                    val id = pool.load(stream.fd, 0, wav.size.toLong(), 1)
+                    if (id != 0) loading.put(id, sound) else Log.w("Bolões", "Could not load $sound")
+                }
+            }
+        } finally {
+            file.delete()
+        }
+    }
+
+    fun play(sound: Sound): Int {
+        val id = ready[sound.ordinal]
+        if (id == 0) {
+            // During cold start, keep one recent tap per effect and discard stale inputs.
+            pendingUntil[sound.ordinal] = SystemClock.uptimeMillis() + 150
+            return 0
+        }
+        // A burst of coins should never cut off the winner's chime or paper tear.
+        val priority = when (sound) {
+            Sound.WIN, Sound.RIP -> 2
+            Sound.COIN, Sound.CLINK -> 0
+            else -> 1
+        }
+        return pool.play(id, 1f, 1f, priority, 0, 1f)
     }
 
     fun release() {
         prepare.cancel()
-        synchronized(pool) {
-            sounds.clear()
-            pool.release()
-        }
+        pool.setOnLoadCompleteListener(null)
+        loading.clear()
+        pool.release()
     }
 }
 
-private object Synth {
+internal object Synth {
     private const val rate = 44100
     private enum class Wave { SINE, SQUARE, SAW, TRIANGLE }
 

@@ -121,8 +121,7 @@ fun Receipt(
                 PaperStrip(18 + game.rows * 33, gameModifier(game)) { c ->
                     dash(c)
                     game.numbers.forEachIndexed { index, n ->
-                        val squash = flight?.squash(index) ?: 0f
-                        if (squash < 0f) return@forEachIndexed
+                        val squash = if (flight == null) 0f else flight.squash(index) ?: return@forEachIndexed
                         val x = CELL * (index % 8 + .5f)
                         val y = 26.5f + LINE * (index / 8)
                         c.withSave {
