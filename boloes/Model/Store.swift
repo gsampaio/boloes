@@ -14,7 +14,7 @@ import os
     var draw: [Int]? { didSet { save() } }
 
     @ObservationIgnored private let url: URL
-    @ObservationIgnored private let log = Logger(subsystem: "megasena", category: "store")
+    @ObservationIgnored private let log = Logger(subsystem: "com.gsampaio.boloes", category: "store")
 
     init(url: URL = .applicationSupportDirectory.appending(path: "boloes.json")) {
         self.url = url

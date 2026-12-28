@@ -1,6 +1,6 @@
 import SwiftUI
 
-@main struct MegasenaApp: App {
+@main struct BoloesApp: App {
     @State private var store: Store
 
     init() {
