@@ -5,8 +5,8 @@ import SwiftUI
     static let blank = UUID(), add = UUID()
     /// Space between the bar and the paper.
     static let margin: CGFloat = 12
-    /// Cards have dropped off the bottom of the screen.
-    var fallen = false
+    /// Cards are off the bottom of the screen. That is where they start: they rise when the app opens.
+    var fallen = true
     /// The card that is open, or on its way back.
     var hero: UUID?
     var heroOffset: CGFloat = 0
@@ -22,6 +22,7 @@ import SwiftUI
 /// A springy stack of receipts. The last one is blank: it is the next bolão.
 struct HomeView: View {
     @Environment(Store.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var state: StackState
     var height: CGFloat
     var open: (Bolao.ID) -> Void
@@ -69,7 +70,7 @@ struct HomeView: View {
         .accessibilityAction { id == StackState.blank ? create() : open(id) }
         .rotationEffect(.degrees(tilt + (index.isMultiple(of: 2) ? -1 : 1) * pull * 0.012))
         .offset(y: isHero ? state.heroOffset : state.fallen ? height : 0)
-        .animation(.spring(duration: 0.5, bounce: 0.18).delay(Double(index) * 0.03), value: state.fallen)
+        .animation(reduceMotion ? nil : .spring(duration: 0.5, bounce: 0.18).delay(Double(index) * 0.03), value: state.fallen)
         .opacity(isHero && state.heroHidden ? 0 : 1)
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { state.tops[id] = $0 }
         .offset(y: CGFloat(index) * Self.gap + fan)

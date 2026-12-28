@@ -70,6 +70,11 @@ struct RootView: View {
             }
         }
         .background(SceneReader { scene = $0 })
+        .task {
+            // Let the app finish opening first, so the receipts are seen coming up.
+            if !reduceMotion { try? await Task.sleep(for: .milliseconds(200)) }
+            if openID == nil, slip == nil { raiseStack() }
+        }
     }
 
     private var title: String {
@@ -288,7 +293,11 @@ struct RootView: View {
     private func leaveCheck() {
         stack.fallen = true
         withAnimation(.easeOut(duration: 0.25)) { check = nil }
-        Task { withAnimation(reduceMotion ? nil : .slide) { stack.fallen = false } }
+        Task { raiseStack() }
+    }
+
+    private func raiseStack() {
+        withAnimation(reduceMotion ? nil : .slide) { stack.fallen = false }
     }
 }
 
