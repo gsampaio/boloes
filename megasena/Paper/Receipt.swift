@@ -1,0 +1,180 @@
+import SwiftUI
+
+/// Blank thermal paper with its blue print. Everything else is printed on top.
+struct ReceiptPaper: ViewModifier {
+    static let width: CGFloat = 334
+    func body(content: Content) -> some View {
+        content
+            .padding(.init(top: 26, leading: 34, bottom: 24, trailing: 34))
+            .frame(width: Self.width)
+            .background {
+                ZStack(alignment: .top) {
+                    Color.paper
+                    Image(uiImage: PaperArt.wave).resizable(resizingMode: .tile)
+                        .foregroundStyle(Color.wave).frame(width: 280).padding(.top, 40)
+                    HStack(spacing: 0) {
+                        Image(uiImage: PaperArt.edge).resizable(resizingMode: .tile).frame(width: 20)
+                        Spacer()
+                        Image(uiImage: PaperArt.edge).resizable(resizingMode: .tile).frame(width: 20).padding(.top, 90)
+                    }
+                    .foregroundStyle(Color.printBlue).padding(.horizontal, 5)
+                }
+            }
+            .clipShape(Serrated())
+    }
+}
+
+extension View {
+    func receiptPaper() -> some View { modifier(ReceiptPaper()) }
+}
+
+/// Eight numbers per line, with a pen ring around the ones that came up.
+struct NumberGrid: View {
+    var numbers: [Int]
+    var draw: [Int]?
+    var landing: Landing?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(stride(from: 0, to: numbers.count, by: 8)), id: \.self) { start in
+                HStack(spacing: 0) {
+                    ForEach(numbers[start..<min(start + 8, numbers.count)], id: \.self) { n in
+                        PrintedNumber(n: n, ringed: draw?.contains(n) == true, landing: landing)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(numbers.map(String.init).joined(separator: ", "))
+        .accessibilityValue(draw.map { d in Words.count(numbers.count { d.contains($0) }, "acerto", "acertos") } ?? "")
+    }
+}
+
+/// Numbers in flight: hidden on the receipt until each one lands.
+@Observable final class Landing {
+    var waiting: Set<Int>
+    @ObservationIgnored var frames: [Int: CGRect] = [:]
+    init(_ numbers: [Int]) { waiting = Set(numbers) }
+}
+
+private struct PrintedNumber: View {
+    var n: Int
+    var ringed: Bool
+    var landing: Landing?
+
+    var body: some View {
+        let hidden = landing?.waiting.contains(n) == true
+        Text(Words.two(n))
+            .font(.thermal(31))
+            .scaleEffect(x: 1.18)
+            .frame(width: 33.25, height: 33)
+            .overlay {
+                if ringed {
+                    PenLoop(variant: n).stroke(Color.ring, style: StrokeStyle(lineWidth: 2.8, lineCap: .round))
+                        .frame(width: 34, height: 30)
+                }
+            }
+            .opacity(hidden ? 0 : 1)
+            .keyframeAnimator(initialValue: CGFloat(1), trigger: hidden) { view, y in
+                view.scaleEffect(x: 2 - y, y: y)
+            } keyframes: { _ in
+                KeyframeTrack { MoveKeyframe(hidden ? 1 : 0.7); SpringKeyframe(1, duration: 0.3, spring: .bouncy) }
+            }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { landing?.frames[n] = $0 }
+    }
+}
+
+struct ReceiptMeta: View {
+    var count: Int
+    var created: Date
+    var body: some View {
+        VStack(spacing: 6) {
+            Text("BOLÃO COM \(Words.count(count, "JOGO", "JOGOS"))")
+            HStack {
+                Text(Words.day(created))
+                Spacer()
+                Text("HORA \(Words.hour(created))")
+            }
+        }
+        .font(.thermal(21))
+        .padding(.bottom, 10)
+    }
+}
+
+struct ReceiptTotal: View {
+    var name: String
+    var games: [Game]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Perforation()
+            HStack {
+                Text("TOTAL")
+                Spacer()
+                Text("\(Words.money(Lottery.cost(of: games)))*").contentTransition(.numericText())
+            }
+            .font(.thermal(27)).padding(.top, 14)
+            Text("* APOSTA SIMPLES A \(Words.money(Lottery.simpleBet))").font(.thermal(18))
+            Barcode(key: name + games.map { $0.numbers.map(String.init).joined(separator: ",") }.joined(separator: "|"))
+                .padding(.top, 12).padding(.bottom, 8)
+            Text("CONTROLE PESSOAL. GUARDE O BILHETE.").font(.thermal(18)).frame(maxWidth: .infinity)
+        }
+    }
+}
+
+private struct Barcode: View {
+    var key: String
+    var body: some View {
+        Canvas { context, size in
+            var path = Path()
+            path.addRects(PaperArt.bars(key, width: size.width))
+            context.fill(path, with: .color(.ink))
+        }
+        .frame(height: 46)
+        .accessibilityHidden(true)
+    }
+}
+
+/// A finished receipt, as it sits in the stack on the home screen.
+struct Receipt: View {
+    var bolao: Bolao
+    var draw: [Int]?
+    /// In the stack only the top shows, so long receipts are cut short.
+    var limit: Int?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Clover().frame(width: 32, height: 32)
+                Text(bolao.name.uppercased()).font(.title(Typeface.titleSize(bolao.name))).lineLimit(1).minimumScaleFactor(0.5)
+            }
+            .frame(height: 48)
+            ReceiptMeta(count: bolao.games.count, created: bolao.created)
+            ForEach(bolao.games.prefix(limit ?? .max)) { game in
+                Perforation()
+                NumberGrid(numbers: game.numbers, draw: draw).padding(.vertical, 8)
+            }
+            if limit == nil, !bolao.games.isEmpty { ReceiptTotal(name: bolao.name, games: bolao.games) }
+        }
+        .foregroundStyle(Color.ink)
+        .receiptPaper()
+        .overlay(alignment: .topTrailing) {
+            if let tier = Lottery.tierName(bolao.bestHits(draw)) {
+                Stamp(text: tier.uppercased()).offset(x: -26, y: 74)
+            }
+        }
+    }
+}
+
+struct BlankReceipt: View {
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "plus").font(.system(size: 23, weight: .black))
+            Text("NOVO BOLÃO").font(.title(23))
+        }
+        .frame(maxWidth: .infinity, minHeight: 48)
+        .foregroundStyle(Color.muted)
+        .frame(height: 850, alignment: .top)
+        .receiptPaper()
+    }
+}
