@@ -1,0 +1,188 @@
+{
+  "fill-specializations": [
+    {
+      "value": {
+        "linear-gradient": [
+          "extended-srgb:0.94118,0.94118,0.96078,1.00000",
+          "extended-srgb:0.78039,0.79216,0.85490,1.00000"
+        ],
+        "orientation": {
+          "start": {
+            "x": 0.29,
+            "y": 0.03
+          },
+          "stop": {
+            "x": 0.69,
+            "y": 1
+          }
+        }
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "linear-gradient": [
+          "extended-srgb:0.27843,0.28627,0.34902,1.00000",
+          "extended-srgb:0.09020,0.09412,0.14118,1.00000"
+        ],
+        "orientation": {
+          "start": {
+            "x": 0.29,
+            "y": 0.03
+          },
+          "stop": {
+            "x": 0.69,
+            "y": 1
+          }
+        }
+      }
+    },
+    {
+      "appearance": "tinted",
+      "value": {
+        "linear-gradient": [
+          "extended-srgb:0.28235,0.28235,0.28235,1.00000",
+          "extended-srgb:0.09412,0.09412,0.09412,1.00000"
+        ],
+        "orientation": {
+          "start": {
+            "x": 0.5,
+            "y": 0
+          },
+          "stop": {
+            "x": 0.5,
+            "y": 1
+          }
+        }
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "Front receipt",
+      "layers": [
+        {
+          "name": "Front numbers",
+          "image-name": "03-front-numbers.png",
+          "glass": false,
+          "fill": "none"
+        },
+        {
+          "name": "Front barcode",
+          "image-name": "03-front-barcode.png",
+          "glass": false,
+          "fill": "none"
+        },
+        {
+          "name": "Front ticket",
+          "image-name": "03-front-ticket.png",
+          "glass": false,
+          "fill": "none"
+        },
+        {
+          "name": "Front shadow",
+          "image-name": "03-front-shadow.png",
+          "glass": false,
+          "fill": "none",
+          "opacity": 0.94
+        }
+      ],
+      "lighting": "individual",
+      "shadow": {
+        "kind": "none",
+        "opacity": 0
+      },
+      "specular": false,
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      }
+    },
+    {
+      "name": "Middle receipt",
+      "layers": [
+        {
+          "name": "Middle numbers",
+          "image-name": "02-middle-numbers.png",
+          "glass": false,
+          "fill": "none"
+        },
+        {
+          "name": "Middle barcode",
+          "image-name": "02-middle-barcode.png",
+          "glass": false,
+          "fill": "none"
+        },
+        {
+          "name": "Middle ticket",
+          "image-name": "02-middle-ticket.png",
+          "glass": false,
+          "fill": "none"
+        },
+        {
+          "name": "Middle shadow",
+          "image-name": "02-middle-shadow.png",
+          "glass": false,
+          "fill": "none",
+          "opacity": 0.94
+        }
+      ],
+      "lighting": "individual",
+      "shadow": {
+        "kind": "none",
+        "opacity": 0
+      },
+      "specular": false,
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      }
+    },
+    {
+      "name": "Back receipt",
+      "layers": [
+        {
+          "name": "Back numbers",
+          "image-name": "01-back-numbers.png",
+          "glass": false,
+          "fill": "none"
+        },
+        {
+          "name": "Back barcode",
+          "image-name": "01-back-barcode.png",
+          "glass": false,
+          "fill": "none"
+        },
+        {
+          "name": "Back ticket",
+          "image-name": "01-back-ticket.png",
+          "glass": false,
+          "fill": "none"
+        },
+        {
+          "name": "Back shadow",
+          "image-name": "01-back-shadow.png",
+          "glass": false,
+          "fill": "none",
+          "opacity": 0.94
+        }
+      ],
+      "lighting": "individual",
+      "shadow": {
+        "kind": "none",
+        "opacity": 0
+      },
+      "specular": false,
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      }
+    }
+  ],
+  "supported-platforms": {
+    "circles": [
+      "watchOS"
+    ],
+    "squares": "shared"
+  }
+}
