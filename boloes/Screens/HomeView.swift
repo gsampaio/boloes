@@ -12,7 +12,10 @@ import SwiftUI
     var heroOffset: CGFloat = 0
     /// While a bolão is open its receipt is on the stage, not in the stack.
     var heroHidden = false
-    var pullBack: CGFloat = 0
+    /// How far a swipe has brought everything back: 0 is open, 1 is home.
+    var progress: CGFloat = 0
+    /// How far that swipe has pushed the paper sideways.
+    var shift: CGFloat = 0
     /// Positions on screen, for handing one receipt over to another.
     @ObservationIgnored var tops: [UUID: CGFloat] = [:]
     @ObservationIgnored var rest: CGFloat = 0
@@ -29,7 +32,7 @@ struct HomeView: View {
     var create: () -> Void
 
     @State private var pull: CGFloat = 0
-    private static let gap: CGFloat = 126
+    static let gap: CGFloat = 126
     private static let tilts: [Double] = [-1, 0.8, -0.5, 1.1, -0.8]
 
     var body: some View {
@@ -37,7 +40,9 @@ struct HomeView: View {
             ZStack(alignment: .top) {
                 ForEach(store.boloes.enumerated(), id: \.element.id) { i, bolao in
                     card(bolao.id, at: i, tilt: Self.tilts[i % 5]) {
-                        Receipt(bolao: bolao, draw: store.draw, limit: 8)
+                        let isHero = state.hero == bolao.id
+                        Receipt(bolao: bolao, draw: store.draw, limit: isHero ? nil : 8, open: isHero,
+                                stamp: isHero ? state.progress : 1)
                     }
                     .accessibilityLabel("\(bolao.name), \(Words.count(bolao.games.count, "jogo", "jogos"))")
                 }
@@ -60,7 +65,7 @@ struct HomeView: View {
         return Button { id == StackState.blank ? create() : open(id) } label: {
             content()
                 .background(alignment: .top) {
-                    LinearGradient(colors: [.clear, .black.opacity(index == 0 ? 0 : 0.17)], startPoint: .top, endPoint: .bottom)
+                    LinearGradient(colors: [.clear, .black.opacity(index == 0 ? 0 : isHero ? 0.17 * state.progress : 0.17)], startPoint: .top, endPoint: .bottom)
                         .frame(height: 24).padding(.horizontal, 6).offset(y: -9)
                 }
         }
@@ -68,8 +73,9 @@ struct HomeView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { id == StackState.blank ? create() : open(id) }
-        .rotationEffect(.degrees(tilt + (index.isMultiple(of: 2) ? -1 : 1) * pull * 0.012))
-        .offset(y: isHero ? state.heroOffset : state.fallen ? height : 0)
+        .rotationEffect(.degrees(tilt * (isHero ? state.progress : 1) + (index.isMultiple(of: 2) ? -1 : 1) * pull * 0.012))
+        .offset(x: isHero ? state.shift : 0,
+                y: isHero ? state.heroOffset * (1 - state.progress) : state.fallen ? height * (1 - state.progress) : 0)
         .animation(reduceMotion ? nil : .spring(duration: 0.5, bounce: 0.18).delay(Double(index) * 0.03), value: state.fallen)
         .opacity(isHero && state.heroHidden ? 0 : 1)
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { state.tops[id] = $0 }

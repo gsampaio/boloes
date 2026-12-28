@@ -11,6 +11,10 @@ struct RootView: View {
     /// Distance between the open receipt and its resting place.
     @State private var lift: CGFloat = 0
     @State private var slip: Slip?
+    /// How far a swipe has taken the slip off the stage, 0 to 1.
+    @State private var slipPull: CGFloat = 0
+    @State private var pulling = false
+    @GestureState private var grabbing = false
     @State private var landing: (game: Game.ID, state: Landing)?
     @State private var check: Check?
     @State private var toast: Toast?
@@ -35,9 +39,10 @@ struct RootView: View {
                                       edit: { open(Slip(kind: .edit(id, $0), from: stack.tops[$0])) },
                                       strike: strike)
                                 .coordinateSpace(.named(Landing.space))
-                                .offset(y: slip == nil ? lift : geo.size.height + 200)
-                                .offset(x: slip == nil ? stack.pullBack * 0.4 : 0)
-                                .overlay(alignment: .leading) { backEdge }
+                                .offset(y: slip == nil ? lift : (geo.size.height + 200) * (1 - slipPull))
+                                // On the way back its card in the stack stands in for it, tucked between the others.
+                                .opacity(stack.heroHidden ? 1 : 0)
+                                .overlay(alignment: .leading) { backEdge(geo.size.width) }
                                 .allowsHitTesting(slip == nil)
                                 .accessibilityHidden(slip != nil)
                                 .id(id)
@@ -45,11 +50,20 @@ struct RootView: View {
                         if let slip {
                             SlipView(kind: slip.kind, name: slipName(slip), start: slipStart(slip),
                                      taken: slipTaken(slip)) { save(slip, $0, from: $1) }
-                                .offset(x: stack.pullBack * 0.4)
-                                .overlay(alignment: .leading) { backEdge }
+                                .offset(x: stack.shift, y: slipPull * (slip.from == nil ? -1 : 1) * (geo.size.height + 200))
+                                .overlay(alignment: .leading) { backEdge(geo.size.width) }
                                 .id(slip.id)
                                 .transition(slipTransition(slip, height: geo.size.height + 200))
                                 .zIndex(1)
+                        }
+                        if openID != nil, scrolledPast, !stack.heroHidden {
+                            // The bar only frosts what scrolls. This stands in while a scrolled receipt is pulled away.
+                            Rectangle().fill(.bar)
+                                .frame(height: geo.safeAreaInsets.top)
+                                .frame(maxHeight: .infinity, alignment: .top)
+                                .offset(y: -geo.safeAreaInsets.top)
+                                .opacity(1 - stack.progress * stack.progress)
+                                .allowsHitTesting(false)
                         }
                     }
                     .accessibilityAction(.escape, back)
@@ -70,6 +84,8 @@ struct RootView: View {
             }
         }
         .background(SceneReader { scene = $0 })
+        // A swipe the system takes away never ends by itself.
+        .onChange(of: grabbing) { if !grabbing, pulling { release(back: false) } }
         .task {
             // Let the app finish opening first, so the receipts are seen coming up.
             if !reduceMotion { try? await Task.sleep(for: .milliseconds(200)) }
@@ -84,12 +100,14 @@ struct RootView: View {
     }
 
     /// Swipe from the left edge to go back. The strip sits in the margin beside the paper.
-    private var backEdge: some View {
+    private func backEdge(_ width: CGFloat) -> some View {
         Color.clear.frame(width: 24).contentShape(.rect)
             .gesture(DragGesture(minimumDistance: 8)
-                .onChanged { stack.pullBack = max(0, $0.translation.width) }
+                .updating($grabbing) { _, grabbing, _ in grabbing = true }
+                .onChanged { pull($0.translation.width, of: width) }
                 .onEnded {
-                    if $0.translation.width > 90 || $0.velocity.width > 500 { back() } else { withAnimation(.slide) { stack.pullBack = 0 } }
+                    let speed = $0.velocity.width
+                    release(back: speed > 500 || ($0.translation.width > 100 && speed > -200))
                 })
             .accessibilityHidden(true)
     }
@@ -125,6 +143,8 @@ struct RootView: View {
         stack.hero = id
         stack.heroOffset = 0
         stack.heroHidden = true
+        stack.progress = 0
+        stack.shift = 0
         openID = id
         Task {
             withAnimation(reduceMotion ? nil : .slide) { lift = 0; stack.fallen = true }
@@ -156,18 +176,50 @@ struct RootView: View {
                 store.update(id) { $0.name = name.isEmpty ? "Bolão" : name }
             }
         }
-        // The card in the stack takes over from exactly where the open receipt is.
-        let top = stack.openTop
+        if stack.heroHidden { handOver() }
+        if hero != id {
+            // The nameless bolão is gone, so the blank receipt goes home instead, one place further up.
+            stack.heroOffset += (stack.tops[id] ?? 0) - (stack.tops[hero] ?? 0) + HomeView.gap
+            stack.hero = hero
+        }
         openID = nil
         landing = nil
-        stack.pullBack = 0
-        stack.hero = hero
-        stack.heroHidden = false
-        stack.heroOffset = top - (stack.tops[hero] ?? stack.rest)
         Task {
-            withAnimation(reduceMotion ? nil : .slide) { stack.heroOffset = 0; stack.fallen = false } completion: {
-                if openID == nil { stack.hero = nil }
+            withAnimation(reduceMotion ? nil : .slide) { stack.progress = 1; stack.shift = 0; stack.fallen = false } completion: {
+                if openID == nil { stack.hero = nil; stack.progress = 0 }
             }
+        }
+    }
+
+    /// The card in the stack takes over from exactly where the open receipt is.
+    private func handOver() {
+        guard let id = openID else { return }
+        stack.hero = id
+        stack.heroOffset = stack.openTop - (stack.tops[id] ?? stack.rest)
+        stack.heroHidden = false
+    }
+
+    // MARK: Swiping back
+
+    /// The way back follows the finger, a little ahead of it so the other papers show up early.
+    private func pull(_ distance: CGFloat, of width: CGFloat) {
+        pulling = true
+        let left = 1 - min(1, max(0, distance / width)), progress = 1 - left * left
+        stack.shift = max(0, distance) * 0.35
+        if slip != nil {
+            slipPull = progress
+            if openID == nil { stack.progress = progress }
+        } else {
+            if stack.heroHidden { handOver() }
+            stack.progress = progress
+        }
+    }
+
+    private func release(back goes: Bool) {
+        pulling = false
+        if goes { return back() }
+        withAnimation(reduceMotion ? nil : .slide) { stack.progress = 0; stack.shift = 0; slipPull = 0 } completion: {
+            if openID != nil, !pulling, stack.progress == 0 { stack.heroHidden = true }
         }
     }
 
@@ -208,7 +260,8 @@ struct RootView: View {
     private func open(_ new: Slip) {
         guard slip == nil else { return }
         toast = nil
-        withAnimation(reduceMotion ? nil : .slide) { slip = new; stack.fallen = true }
+        slipPull = 0
+        withAnimation(reduceMotion ? nil : .slide) { slip = new; stack.fallen = true; stack.progress = 0 }
     }
 
     /// It rises from whatever was tapped and leaves off the bottom, or comes and goes past the button in the bar.
@@ -221,8 +274,8 @@ struct RootView: View {
     private func closeSlip() {
         withAnimation(reduceMotion ? nil : .slide) {
             slip = nil
-            stack.pullBack = 0
-            if openID == nil { stack.fallen = false }
+            stack.shift = 0
+            if openID == nil { stack.fallen = false; stack.progress = 0 }
         }
     }
 

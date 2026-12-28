@@ -104,6 +104,12 @@ struct ReceiptMeta: View {
     }
 }
 
+struct AddLine: View {
+    var body: some View {
+        Text("+ NOVO JOGO").font(.thermal(24)).foregroundStyle(Color.go).frame(maxWidth: .infinity, minHeight: 54)
+    }
+}
+
 struct ReceiptTotal: View {
     var name: String
     var games: [Game]
@@ -143,12 +149,17 @@ struct Receipt: View {
     var draw: [Int]?
     /// In the stack only the top shows, so long receipts are cut short.
     var limit: Int?
+    /// Printed exactly like the open bolão it stands in for.
+    var open = false
+    var stamp: CGFloat = 1
 
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
-                Clover().frame(width: 32, height: 32)
-                Text(bolao.name.uppercased()).font(.title(Typeface.titleSize(bolao.name))).lineLimit(1).minimumScaleFactor(0.5)
+                if !open || !bolao.name.isEmpty { Clover().frame(width: 32, height: 32) }
+                Text(open && bolao.name.isEmpty ? "NOME?" : bolao.name.uppercased())
+                    .foregroundStyle(open && bolao.name.isEmpty ? Color(.placeholderText) : .ink)
+                    .font(.title(Typeface.titleSize(bolao.name))).lineLimit(1).minimumScaleFactor(0.5)
             }
             .frame(height: 48)
             ReceiptMeta(count: bolao.games.count, created: bolao.created)
@@ -156,13 +167,17 @@ struct Receipt: View {
                 Perforation()
                 NumberGrid(numbers: game.numbers, draw: draw).padding(.vertical, 8)
             }
+            if open {
+                Perforation()
+                AddLine()
+            }
             if limit == nil, !bolao.games.isEmpty { ReceiptTotal(name: bolao.name, games: bolao.games) }
         }
         .foregroundStyle(Color.ink)
         .receiptPaper()
         .overlay(alignment: .topTrailing) {
             if let tier = Lottery.tierName(bolao.bestHits(draw)) {
-                Stamp(text: tier.uppercased()).offset(x: -26, y: 74)
+                Stamp(text: tier.uppercased()).offset(x: -26, y: 74).opacity(stamp)
             }
         }
     }

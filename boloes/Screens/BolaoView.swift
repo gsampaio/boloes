@@ -99,8 +99,7 @@ struct BolaoView: View {
                     add()
                 }
             } label: {
-                Text("+ NOVO JOGO").font(.thermal(24)).foregroundStyle(Color.go)
-                    .frame(maxWidth: .infinity, minHeight: 54).contentShape(.rect)
+                AddLine().contentShape(.rect)
             }
             .buttonStyle(.plain)
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { state.tops[StackState.add] = $0 }
