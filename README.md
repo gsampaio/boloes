@@ -1,57 +1,85 @@
-<p align="center"><img src="docs/icon.png" width="128" alt="App icon: a fan of printed lottery receipts"></p>
+<p align="center"><img src="docs/icon.png" width="128" alt="A fan of printed lottery receipts"></p>
 
 <h1 align="center">Bolões</h1>
 
-<p align="center">A small iPhone app to keep the games of your lottery pools and check them against the draw.</p>
+<p align="center">Keep your lottery pools on Android or iPhone and check every game against a draw.</p>
+
+A *bolão* is a group of people who play the lottery together. Each group gets a receipt. Tap the blank paper to start a new one, name it, then tap **Novo jogo** to mark a slip. The interface is in Brazilian Portuguese.
+
+## Android
 
 <p align="center">
-  <img src="docs/home.png" width="200" alt="The stack of bolões">
-  <img src="docs/bolao.png" width="200" alt="One bolão, open as a receipt">
-  <img src="docs/slip.png" width="200" alt="The play slip for a new game">
-  <img src="docs/check.png" width="200" alt="The 3D printer showing a winning result">
+  <img src="docs/android/home.png" width="200" alt="Android receipt stack">
+  <img src="docs/android/bolao.png" width="200" alt="Ten games on the Amigos receipt">
+  <img src="docs/android/slip.png" width="200" alt="An Android play slip with seven numbers marked">
+  <img src="docs/android/check.png" width="200" alt="A Quina printed by the OpenGL ES printer">
 </p>
 
-A *bolão* is a group of people who play the lottery together. In the app, each one is a printed receipt with its games on it. The interface is in Brazilian Portuguese.
+## iPhone
 
-## What it does
+<p align="center">
+  <img src="docs/home.png" width="200" alt="iPhone receipt stack">
+  <img src="docs/bolao.png" width="200" alt="Ten games on the Amigos receipt">
+  <img src="docs/slip.png" width="200" alt="An iPhone play slip with seven numbers marked">
+  <img src="docs/check.png" width="200" alt="A Quina printed by the Metal printer">
+</p>
 
-- **Bolões:** create, rename or tear up a bolão. Tearing one up can be undone.
-- **Games:** 6 to 20 numbers from 1 to 60, marked by hand on a play slip or filled in at random (*surpresinha*). Swipe across a game to strike it out.
-- **Cost and odds:** the receipt adds up what the games cost, and the slip shows the chance of hitting all six.
-- **Check:** mark the six drawn numbers and a 3D thermal printer goes through every game, from the worst to the best. Games with more than six numbers list every prize they win.
+## Using the app
 
-You type in the draw yourself. The app has no accounts and never goes online: everything stays in one file on the phone.
+- Mark 6 to 20 numbers from 1 to 60, or choose a size under **Surpresinha** for a random game. The slip shows the odds of hitting all six. **Guardar** prints the game and updates the total.
+- Tap a game to edit it. Swipe across it to strike it out. The receipt menu lets you rename the group or tear up the whole receipt. Tap **Desfazer** to undo a removal.
+- Tap **Conferir** and enter the six drawn numbers. The printer checks games from fewest to most hits. A game with more than six numbers can win several prizes at once.
+- Tap **Pular** on the printer to skip ahead. Drag sideways to turn it, or scroll the finished roll to read earlier games. **Guardar** tears off the paper. Closing before the result is known keeps the previous draw.
 
-## Running it
+There are no accounts or network requests. Each app keeps the games and last completed draw in a private local JSON file. The platforms share the file format. Your data stays on the device where you entered it.
 
-You need Xcode 27.3 or later and iOS 27.3 or later.
+## Running on Android
 
-1. Open `boloes.xcodeproj`.
-2. To run on your own iPhone, choose your team and a bundle ID of your own under Signing & Capabilities.
-3. Run the `boloes` scheme.
+Open [android](android) in Android Studio with SDK 37 installed. Keep the repository together so Gradle can package the shared [fonts and licenses](ios/boloes/Fonts). Select the **app** configuration and an Android 11 or newer device with OpenGL ES 3.0.
 
-To try the app with sample games, add `-demo YES` to the scheme's launch arguments. This works in debug builds only and uses a temporary file, so your own games are not touched.
+The Gradle wrapper also builds from the command line. The Android Studio JDK 25 was used for verification.
 
-## How it is built
+```sh
+cd android
+./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+```
 
-SwiftUI, with Metal for the printer. There are no third-party packages.
+The installable APK is written to `app/build/outputs/apk/debug/app-debug.apk`. Run `./gradlew :app:bundleRelease` for an unsigned release bundle. Use your own Android signing key for distribution.
 
-| Folder | What is in it |
-| --- | --- |
-| `boloes/Model` | Games, odds, prizes, and the JSON file they are saved in |
-| `boloes/Screens` | Home, the open bolão, the play slip and the check |
-| `boloes/Paper` | The receipt and the artwork printed on it |
-| `boloes/Printer` | The 3D printer: geometry, shaders, paper and animation |
-| `boloes/Support` | Colours, type, sound, haptics and gestures |
+To run the on-device suite, open [BoloesTest](android/app/src/androidTest/java/com/gsampaio/bolao/BoloesTest.kt) and run it on an emulator with system animations enabled. The tests use sample games and a temporary store.
 
-Home, the open bolão and the slip share a single stage, `RootView`, instead of being pushed as separate screens. That is what lets a receipt travel between the stack and its open state, and follow your finger on the way back.
+## Running on iPhone
 
-The price of a simple bet is a constant, `Lottery.simpleBet` in `boloes/Model/Bolao.swift`. Change it there if the price changes.
+Open [ios/boloes.xcodeproj](ios/boloes.xcodeproj) in Xcode 27.3 or later. Choose your team and bundle identifier in Signing & Capabilities, then run the **boloes** scheme on iOS 27.3 or later.
+
+## Trying the same games on both platforms
+
+Both debug builds can start with four sample pools and 21 games, isolated from your saved receipts. In Android Studio, add `--ez demo true` to the launch flags. In Xcode, add `-demo YES` to the scheme's launch arguments.
+
+For a quick check, enter **05, 19, 34, 42, 55, 60**. Game 7 in **Amigos** should win a Quina. Replacing 60 with 54 gives it a Sena.
+
+## How it works
+
+The Android app uses Kotlin, Jetpack Compose and Material 3. It follows Android's predictive Back gesture, input method, display insets, haptic settings, light and dark themes, and reduced motion setting. On short, wide windows the slip puts the controls beside the grid. TalkBack users can open a text list of all games from the printer's result.
+
+The iPhone app uses SwiftUI and Metal. On both platforms, the receipt stack, open receipt and play slip share a single stage so the paper can move continuously between them. Archivo Italic sets the titles, Jost the slip and VT323 the thermal print.
+
+| Component | Android | iPhone |
+| --- | --- | --- |
+| Games, cost, odds, prizes and storage | [model](android/app/src/main/java/com/gsampaio/bolao/model) | [Model](ios/boloes/Model) |
+| Screens, paper and motion | [ui](android/app/src/main/java/com/gsampaio/bolao/ui) | [Screens](ios/boloes/Screens), [Paper](ios/boloes/Paper) |
+| Printer geometry, roll and coins | [printer](android/app/src/main/java/com/gsampaio/bolao/printer) | [Printer](ios/boloes/Printer) |
+| Lighting and materials | [OpenGL ES shaders](android/app/src/main/res/raw) | [Metal shaders](ios/boloes/Printer/Shaders.metal) |
+| Sound and haptics | [Feedback.kt](android/app/src/main/java/com/gsampaio/bolao/Feedback.kt) | [Synth.swift](ios/boloes/Support/Synth.swift) |
+
+Both renderers build the printer from geometry in code. The receipt is drawn into a rolling texture and fed over a bending mesh. The display, lamps and key respond to the same timeline that counts the matches. Coins bounce against the casing and the floor.
+
+The simple bet price is `Lottery.simpleBet` in both [Lottery.kt](android/app/src/main/java/com/gsampaio/bolao/model/Lottery.kt) and [Bolao.swift](ios/boloes/Model/Bolao.swift). Update both when the price changes.
 
 ## Good to know
 
-This is a personal record, not a betting app. It does not place bets, and it is not affiliated with any lottery operator. Keep your original ticket and confirm results with the official source.
+Bolões is a personal record. It cannot place bets and has no affiliation with a lottery operator. Keep the original ticket and confirm results with the official source.
 
 ## License
 
-[MIT](LICENSE). The bundled fonts, Archivo, Jost and VT323, are under the SIL Open Font License; their license texts are in `boloes/Fonts`.
+[MIT](LICENSE). Archivo, Jost and VT323 are bundled under the [SIL Open Font License](ios/boloes/Fonts).

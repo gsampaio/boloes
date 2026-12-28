@@ -1,34 +1,31 @@
 package com.gsampaio.bolao.ui.theme
 
-import androidx.compose.material3.Typography
-import androidx.compose.ui.text.TextStyle
+import android.content.res.AssetManager
+import android.graphics.Paint
+import android.graphics.Typeface
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
+import kotlin.math.floor
 
-// Set of Material typography styles to start with
-val Typography = Typography(
-    bodyLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
-        fontSize = 16.sp,
-        lineHeight = 24.sp,
-        letterSpacing = 0.5.sp
-    )
-    /* Other default text styles to override
-    titleLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
-        letterSpacing = 0.sp
-    ),
-    labelSmall = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.5.sp
-    )
-    */
-)
+/** Keep variable font axes identical on Compose text, Canvas and GL texture labels. */
+class Lettering(assets: AssetManager) {
+    val thermal: Typeface = Typeface.createFromAsset(assets, "VT323-Regular.ttf")
+    val title: Typeface = Typeface.Builder(assets, "Archivo-Italic.ttf")
+        .setFontVariationSettings("'wght' 900, 'wdth' 112").build()!!
+    private val jost = listOf(500, 600, 800).associateWith {
+        Typeface.Builder(assets, "Jost.ttf").setFontVariationSettings("'wght' $it").build()!!
+    }
+
+    val titleFamily = FontFamily(title)
+    val slipFamily = jost.mapValues { FontFamily(it.value) }
+
+    fun slip(weight: Int = 500): Typeface = jost.getValue(weight)
+
+    fun titleSize(name: String): Float {
+        val nominal = floor(226f / maxOf(5, name.length) / .72f).coerceIn(15f, 31f)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = title; textSize = nominal }
+        return nominal * minOf(1f, 223f / paint.measureText(name).coerceAtLeast(1f))
+    }
+}
+
+val LocalType = staticCompositionLocalOf<Lettering> { error("Missing printed fonts") }
