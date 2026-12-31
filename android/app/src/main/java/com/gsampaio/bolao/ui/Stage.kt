@@ -59,6 +59,7 @@ fun Stage(book: PoolBook, contents: Contents) {
     var outgoing by remember { mutableStateOf<String?>(null) }
     val slip = editing ?: outgoing
     var check by rememberSaveable { mutableStateOf<IntArray?>(null) }
+    var editingShares by rememberSaveable { mutableStateOf(false) }
     var rename by remember { mutableIntStateOf(0) }
     var clears by remember { mutableIntStateOf(0) }
     var marked by remember { mutableStateOf(false) }
@@ -111,6 +112,12 @@ fun Stage(book: PoolBook, contents: Contents) {
             lift.moveTo(1f)
             busy = false
         }
+    }
+
+    fun editShares() {
+        focus.clearFocus()
+        feedback.play(Sound.KEY)
+        editingShares = true
     }
 
     fun showSlip(key: String, from: Float = 0f) {
@@ -240,6 +247,7 @@ fun Stage(book: PoolBook, contents: Contents) {
                 back = { feedback.play(Sound.KEY); back() },
                 batch = if (slip == NEW) ({ feedback.play(Sound.KEY); showingBatch = true }) else null,
                 rename = { rename++ },
+                shares = ::editShares,
                 rip = {
                     focus.clearFocus()
                     book.dismissUndo()
@@ -252,7 +260,7 @@ fun Stage(book: PoolBook, contents: Contents) {
                     feedback.play(Sound.KEY)
                     clears++
                     // Forget it on the receipts too, so it doesn't come back next time.
-                    book.change { it.copy(draw = null) }
+                    book.change { it.checked(null) }
                 },
             )
             BoxWithConstraints(
@@ -276,7 +284,7 @@ fun Stage(book: PoolBook, contents: Contents) {
                             }.then(if (hidden) Modifier.clearAndSetSemantics { } else Modifier)
                         ) {
                             OpenReceipt(
-                                pool, contents.draw, scroll, rename, ripping, landing,
+                                pool, contents.draw, contents.payout, scroll, rename, ripping, landing,
                                 onType = { name -> book.update(pool.id) { it.copy(name = name) } },
                                 onAdd = { showSlip(NEW, it) },
                                 onEdit = { game, top -> showSlip(game.id, top) },
@@ -329,6 +337,15 @@ fun Stage(book: PoolBook, contents: Contents) {
                 if (landing === flight) { landing = null; flying = false }
             }
         }
+        if (editingShares && pool != null) {
+            SharesDialog(pool, contents.payout, dismiss = { editingShares = false },
+                refresh = { latest -> book.change { if (it.draw == latest.numbers) it.checked(it.draw, latest) else it } }
+            ) { mine, total, manual ->
+                book.change { it.saveShares(pool.id, mine, total, manual) }
+                editingShares = false
+                feedback.play(Sound.KEY)
+            }
+        }
         if (showingBatch && editing == NEW && pool != null) {
             BatchDialog(
                 existing = pool.games,
@@ -344,7 +361,7 @@ fun Stage(book: PoolBook, contents: Contents) {
         check?.let { numbers ->
             val draw = numbers.toList()
             val entries = remember(contents.boloes, draw) { Lottery.entries(contents.boloes, draw) }
-            Check(draw, entries, finished = { book.change { it.copy(draw = draw) } }, close = { leaveCheck() })
+            Check(draw, entries, finished = { book.change { it.checked(draw, (book.latest as? Latest.Ready)?.draw?.checkedPayout) } }, close = { leaveCheck() })
         }
     }
 }

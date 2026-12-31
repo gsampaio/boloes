@@ -148,11 +148,11 @@ struct Stamp: View {
     var text: String
     var body: some View {
         Text(text)
-            .font(.title(25))
+            .font(.title(16))
             .foregroundStyle(Color.go)
-            .padding(.horizontal, 10).padding(.vertical, 2)
+            .padding(.horizontal, 7).padding(.vertical, 2)
             .background(Color.paper.opacity(0.75), in: .rect(cornerRadius: 10))
-            .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(Color.go, lineWidth: 4) }
-            .rotationEffect(.degrees(-9))
+            .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(Color.go, lineWidth: 2.5) }
+            .rotationEffect(.degrees(-6))
     }
 }

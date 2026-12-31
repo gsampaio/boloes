@@ -19,7 +19,7 @@ import com.gsampaio.bolao.ui.theme.LocalInk
 @Composable
 fun Toolbar(
     title: String, home: Boolean, receipt: Boolean, draw: Boolean, canCheck: Boolean, canClear: Boolean, enabled: Boolean,
-    batch: (() -> Unit)?, back: () -> Unit, rename: () -> Unit, rip: () -> Unit, check: () -> Unit, clear: () -> Unit,
+    batch: (() -> Unit)?, back: () -> Unit, rename: () -> Unit, shares: () -> Unit, rip: () -> Unit, check: () -> Unit, clear: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     val ink = LocalInk.current
@@ -54,6 +54,11 @@ fun Toolbar(
                         text = { Text("Renomear") },
                         leadingIcon = { Icon(painterResource(R.drawable.ic_rename), null) },
                         onClick = { menu = false; rename() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Minhas cotas") },
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_ticket), null) },
+                        onClick = { menu = false; shares() },
                     )
                     DropdownMenuItem(
                         text = { Text("Rasgar bolão", color = ink.ring) },

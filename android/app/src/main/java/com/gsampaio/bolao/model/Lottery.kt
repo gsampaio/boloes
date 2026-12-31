@@ -25,7 +25,14 @@ data class Bolao(
     val games: List<Game> = emptyList(),
     val created: Instant = Instant.now(),
     val id: String = newId(),
+    val myShares: Int? = null,
+    val totalShares: Int? = null,
 ) {
+    val participation get() = Words.participation(myShares, totalShares)
+    val receiptSummary get() = "BOLÃO COM ${Words.games(games.size).uppercase()}"
+
+    val discardable get() = name.isBlank() && games.isEmpty() && myShares == null
+
     fun bestHits(draw: List<Int>?) = if (draw == null) 0 else games.maxOfOrNull { it.hits(draw) } ?: 0
 
     fun put(game: Game): Bolao {
@@ -36,13 +43,26 @@ data class Bolao(
 
     fun closed(): Bolao? {
         val trimmed = name.trim()
-        if (trimmed.isEmpty() && games.isEmpty()) return null
+        if (discardable) return null
         val title = trimmed.ifEmpty { "Bolão" }
         return if (title == name) this else copy(name = title)
     }
 }
 
-data class Contents(val boloes: List<Bolao> = emptyList(), val draw: List<Int>? = null) {
+data class Contents(
+    val boloes: List<Bolao> = emptyList(),
+    val draw: List<Int>? = null,
+    val payout: Payout? = draw?.let { Payout(it) },
+) {
+    fun checked(numbers: List<Int>?, latest: Payout? = null) = copy(
+        draw = numbers, payout = numbers?.let { (payout ?: Payout(it)).updated(it, latest) },
+    )
+
+    fun saveShares(id: String, mine: Int?, total: Int?, manual: Long?): Contents {
+        val next = payout?.copy(manual = if (manual == null) payout.manual - id else payout.manual + (id to manual))
+        return copy(payout = next).replace(id) { it.copy(myShares = mine, totalShares = total) }
+    }
+
     init {
         require(draw == null || (draw.size == Lottery.drawSize && Lottery.isSelection(draw)))
     }
@@ -112,10 +132,23 @@ object Words {
     private val day = DateTimeFormatter.ofPattern("dd/MM/yyyy", locale)
     private val hour = DateTimeFormatter.ofPattern("HH:mm", locale)
 
+    fun shareCount(text: String): Int? =
+        if (text.all { it in '0'..'9' }) text.toIntOrNull()?.takeIf { it > 0 } else null
+
     fun day(instant: Instant): String = day.format(instant.atZone(ZoneId.systemDefault()))
     fun hour(instant: Instant): String = hour.format(instant.atZone(ZoneId.systemDefault()))
     fun money(reais: Long): String = NumberFormat.getCurrencyInstance(locale).format(reais)
     fun integer(n: Long): String = NumberFormat.getIntegerInstance(locale).format(n)
+    fun participation(mine: Int?, total: Int?): String? {
+        if (mine == null || total == null || mine <= 0 || mine > total) return null
+        if (mine == total) return "100%"
+        val points = ((mine * 10_000L + total / 2) / total).toInt()
+        if (points == 0) return "<0,01%"
+        if (points == 10_000) return ">99,99%"
+        val fraction = two(points % 100).trimEnd('0')
+        return if (fraction.isEmpty()) "${points / 100}%" else "${points / 100},$fraction%"
+    }
+
     fun two(n: Int) = if (n < 10) "0$n" else n.toString()
     fun games(n: Int) = if (n == 1) "1 jogo" else "$n jogos"
     fun hits(n: Int) = if (n == 1) "1 acerto" else "$n acertos"

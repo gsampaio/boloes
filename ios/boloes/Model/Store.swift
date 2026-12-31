@@ -7,11 +7,37 @@ import os
     private nonisolated struct Contents: Codable {
         var boloes: [Bolao] = []
         var draw: [Int]?
+        var payout: Payout?
+
+        init(boloes: [Bolao] = [], draw: [Int]? = nil, payout: Payout? = nil) {
+            self.boloes = boloes
+            self.draw = draw
+            self.payout = payout
+        }
+
+        init(from decoder: Decoder) throws {
+            let fields = try decoder.container(keyedBy: CodingKeys.self)
+            boloes = try fields.decode([Bolao].self, forKey: .boloes)
+            draw = try fields.decodeIfPresent([Int].self, forKey: .draw)
+            payout = try? fields.decode(Payout.self, forKey: .payout)
+        }
     }
 
     var boloes: [Bolao] { didSet { save() } }
     /// The last result that was checked.
-    var draw: [Int]? { didSet { save() } }
+    private(set) var draw: [Int]?
+    private(set) var payout: Payout?
+
+    func record(_ numbers: [Int]?, latest: Payout? = nil) {
+        draw = numbers
+        payout = numbers.map { (payout ?? Payout(numbers: $0)).updated(for: $0, latest: latest) }
+        save()
+    }
+
+    func saveShares(_ id: Bolao.ID, mine: Int?, total: Int?, manual: Int?) {
+        payout?.manual[id.uuidString] = manual
+        update(id) { $0.myShares = mine; $0.totalShares = total }
+    }
 
     @ObservationIgnored private let url: URL
     @ObservationIgnored private let log = Logger(subsystem: "com.gsampaio.boloes", category: "store")
@@ -31,6 +57,9 @@ import os
         }
         boloes = contents.boloes
         draw = contents.draw
+        if let draw {
+            payout = contents.payout?.numbers == draw ? contents.payout : Payout(numbers: draw)
+        }
     }
 
     var hasGames: Bool { boloes.contains { !$0.games.isEmpty } }
@@ -45,7 +74,7 @@ import os
     private func save() {
         do {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try JSONEncoder().encode(Contents(boloes: boloes, draw: draw)).write(to: url, options: .atomic)
+            try JSONEncoder().encode(Contents(boloes: boloes, draw: draw, payout: payout)).write(to: url, options: .atomic)
         } catch {
             log.error("Could not save: \(error)")
         }

@@ -127,7 +127,7 @@ class PaperArt(val ink: Ink, val type: Lettering) {
     fun stamp(c: Canvas, title: String, x: Float, y: Float, win: Boolean, small: Boolean = false) {
         val color = if (win) ink.go else ink.number
         val size = when {
-            small -> 25f
+            small -> 16f
             title.length < 6 -> 48f
             win -> 38f
             else -> 30f
@@ -135,13 +135,13 @@ class PaperArt(val ink: Ink, val type: Lettering) {
         text.typeface = type.title
         text.textSize = size
         text.textScaleX = 1f
-        val w = text.measureText(title) / 2 + if (small) 10 else 16
-        val h = if (small) 17f else if (title.length < 6) 34f else 28f
+        val w = text.measureText(title) / 2 + if (small) 7 else 16
+        val h = if (small) 12f else if (title.length < 6) 34f else 28f
         c.withSave {
             translate(if (small) x - w else x, y)
-            rotate(if (small) -9f else -10.89f)
+            rotate(if (small) -6f else -10.89f)
             drawRoundRect(-w, -h, w, h, 10f, 10f, fill(ink.paper.copy(alpha = .75f)))
-            drawRoundRect(-w, -h, w, h, 10f, 10f, stroke(color, if (small) 4f else 5f))
+            drawRoundRect(-w, -h, w, h, 10f, 10f, stroke(color, if (small) 2.5f else 5f))
             label(this, title, 0f, 0f, size, Paint.Align.CENTER, color, type.title, centerY = true)
         }
     }

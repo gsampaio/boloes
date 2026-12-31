@@ -44,7 +44,7 @@ struct HomeView: View {
                         Receipt(bolao: bolao, draw: store.draw, limit: isHero ? nil : 8, open: isHero,
                                 stamp: isHero ? state.progress : 1)
                     }
-                    .accessibilityLabel("\(bolao.name), \(Words.count(bolao.games.count, "jogo", "jogos"))")
+                    .accessibilityLabel(bolao.accessibilitySummary)
                 }
                 card(StackState.blank, at: store.boloes.count, tilt: 0) { BlankReceipt() }
                     .accessibilityLabel("Novo bolão")

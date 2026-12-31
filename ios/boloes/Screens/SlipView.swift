@@ -9,7 +9,7 @@ struct SlipView: View {
     /// The saved result was wiped off the slip.
     var forget: () -> Void
     var saveBatch: ([[Int]]) -> Void
-    var save: ([Int], [Int: CGPoint]) -> Void
+    var save: ([Int], [Int: CGPoint], Payout?) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var picked: Set<Int> = []
@@ -291,7 +291,11 @@ struct SlipView: View {
         guard numbers.count >= Lottery.drawSize else { return }
         if taken.contains(numbers) { return refuse("Esse jogo já está no bolão") }
         Feel.key()
-        save(numbers, cells.centers)
+        if isDraw, case .ready(let draw) = latest, draw.numbers == numbers {
+            save(numbers, cells.centers, draw.payout)
+        } else {
+            save(numbers, cells.centers, nil)
+        }
     }
 }
 

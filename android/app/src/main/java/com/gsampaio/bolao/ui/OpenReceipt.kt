@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gsampaio.bolao.LocalFeedback
 import com.gsampaio.bolao.Sound
+import com.gsampaio.bolao.model.Payout
 import com.gsampaio.bolao.model.Bolao
 import com.gsampaio.bolao.model.Game
 import com.gsampaio.bolao.model.Words
@@ -54,6 +55,7 @@ import kotlin.math.roundToInt
 fun OpenReceipt(
     pool: Bolao,
     draw: List<Int>?,
+    payout: Payout?,
     scroll: ScrollState,
     renameRequest: Int,
     ripping: Boolean,
@@ -132,10 +134,11 @@ fun OpenReceipt(
     ) {
         Box(Modifier.width(334.dp)) {
             if (ripping) {
-                TornReceipt(pool, draw, onTorn)
+                TornReceipt(pool, draw, payout, onTorn)
             } else Receipt(
                 pool = pool,
                 draw = draw,
+                payout = payout,
                 open = true,
                 stampAlpha = { 0f },
                 landing = landing,

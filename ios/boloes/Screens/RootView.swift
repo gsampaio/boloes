@@ -19,10 +19,11 @@ struct RootView: View {
     @State private var check: Check?
     @State private var toast: Toast?
     @State private var renaming = 0
+    @State private var sharesRequest = 0
     @State private var ripping = false
     @State private var scene: UIWindowScene?
 
-    struct Check: Equatable { var draw: [Int] }
+    struct Check: Equatable { var draw: [Int]; var payout: Payout? }
 
     var body: some View {
         ZStack {
@@ -33,7 +34,8 @@ struct RootView: View {
                             .allowsHitTesting(openID == nil && slip == nil)
                             .accessibilityHidden(openID != nil || slip != nil)
                         if let id = openID, store[id] != nil {
-                            BolaoView(id: id, state: stack, landing: landing, renaming: renaming, ripping: ripping,
+                            BolaoView(id: id, state: stack, landing: landing, renaming: renaming,
+                                      sharesRequest: sharesRequest, ripping: ripping,
                                       scrolledPast: $scrolledPast,
                                       add: { open(Slip(kind: .new(id), from: stack.tops[StackState.add])) },
                                       edit: { open(Slip(kind: .edit(id, $0), from: stack.tops[$0])) },
@@ -49,8 +51,8 @@ struct RootView: View {
                         }
                         if let slip {
                             SlipView(kind: slip.kind, name: slipName(slip), start: slipStart(slip),
-                                     taken: slipTaken(slip), forget: { store.draw = nil },
-                                     saveBatch: { saveBatch(slip, $0) }) { save(slip, $0, from: $1) }
+                                     taken: slipTaken(slip), forget: { store.record(nil) },
+                                     saveBatch: { saveBatch(slip, $0) }) { save(slip, $0, from: $1, payout: $2) }
                                 .offset(x: stack.shift, y: slipPull * (slip.from == nil ? -1 : 1) * (geo.size.height + 200))
                                 .overlay(alignment: .leading) { backEdge(geo.size.width) }
                                 .id(slip.id)
@@ -80,7 +82,7 @@ struct RootView: View {
             .accessibilityHidden(check != nil)
 
             if let check {
-                CheckView(draw: check.draw, boloes: store.boloes) { store.draw = check.draw } close: { leaveCheck() }
+                CheckView(draw: check.draw, boloes: store.boloes) { store.record(check.draw, latest: check.payout) } close: { leaveCheck() }
                     .transition(.opacity)
             }
         }
@@ -123,6 +125,7 @@ struct RootView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu("Mais opções", systemImage: "ellipsis") {
                     Button("Renomear", systemImage: "pencil") { renaming += 1 }
+                    Button("Minhas cotas", systemImage: "ticket") { sharesRequest += 1 }
                     Button("Rasgar bolão", systemImage: "trash", role: .destructive) { rip(id) }
                 }
             }
@@ -170,7 +173,7 @@ struct RootView: View {
         var hero = id
         if let bolao = store[id] {
             let name = bolao.name.trimmingCharacters(in: .whitespaces)
-            if name.isEmpty, bolao.games.isEmpty {
+            if name.isEmpty, bolao.games.isEmpty, bolao.myShares == nil {
                 store.boloes.removeAll { $0.id == id }
                 hero = StackState.blank
             } else if name != bolao.name || name.isEmpty {
@@ -318,11 +321,11 @@ struct RootView: View {
         }
     }
 
-    private func save(_ slip: Slip, _ numbers: [Int], from: [Int: CGPoint]) {
+    private func save(_ slip: Slip, _ numbers: [Int], from: [Int: CGPoint], payout: Payout?) {
         let game: Game, id: Bolao.ID
         switch slip.kind {
         case .draw:
-            withAnimation(.easeOut(duration: 0.25)) { self.slip = nil; check = Check(draw: numbers) }
+            withAnimation(.easeOut(duration: 0.25)) { self.slip = nil; check = Check(draw: numbers, payout: payout) }
             return
         case .new(let bolao): (id, game) = (bolao, Game(numbers: numbers))
         case .edit(let bolao, let old): (id, game) = (bolao, Game(id: old, numbers: numbers))

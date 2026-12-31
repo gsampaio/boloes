@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.withSave
+import com.gsampaio.bolao.model.Payout
 import com.gsampaio.bolao.model.Bolao
 import com.gsampaio.bolao.model.Game
 import com.gsampaio.bolao.model.Lottery
@@ -85,6 +86,7 @@ fun Receipt(
     draw: List<Int>?,
     modifier: Modifier = Modifier,
     open: Boolean = false,
+    payout: Payout? = null,
     stampAlpha: () -> Float = { 1f },
     landing: Landing? = null,
     nameField: (@Composable () -> Unit)? = null,
@@ -93,7 +95,8 @@ fun Receipt(
 ) {
     val art = LocalArt.current
     val stamp = remember(pool.games, draw) { Lottery.tier(pool.bestHits(draw))?.uppercase() }
-    val count = "BOLÃO COM ${Words.games(pool.games.size).uppercase()}"
+    val count = pool.receiptSummary
+    val percent = pool.participation
     val day = remember(pool.created) { Words.day(pool.created) }
     val hour = remember(pool.created) { "HORA ${Words.hour(pool.created)}" }
     Column(
@@ -103,16 +106,33 @@ fun Receipt(
             if (stamp != null && alpha > 0) drawContext.canvas.nativeCanvas.withSave {
                 scale(this@drawWithContent.density, this@drawWithContent.density)
                 if (alpha < 1) saveLayerAlpha(0f, 0f, 334f, 150f, (alpha * 255).toInt())
-                art.stamp(this, stamp, 306f, 91f, win = true, small = true)
+                art.stamp(this, stamp, 306f, 84f, win = true, small = true)
                 if (alpha < 1) restore()
             }
         }.padding(start = 34.dp, top = 26.dp, end = 34.dp, bottom = 24.dp)
     ) {
         if (nameField != null) nameField() else PrintedTitle(pool.name)
-        PaperStrip(58, Modifier.semantics { contentDescription = "$count, $day, $hour" }) { c ->
-            label(c, count, INNER / 2, 16f, align = Paint.Align.CENTER)
+        PaperStrip(58, Modifier.semantics {
+            contentDescription = "$count, $day, $hour" + (percent?.let { ", sua participação: $it" } ?: "")
+        }) { c ->
+            val reserved = if (stamp == null) 0f else 110f * stampAlpha().coerceIn(0f, 1f)
+            label(c, count, (INNER - reserved) / 2, 16f, align = Paint.Align.CENTER, fit = INNER - reserved)
             label(c, day, 0f, 43f)
+            if (percent != null) label(c, percent, INNER / 2, 43f, align = Paint.Align.CENTER)
             label(c, hour, INNER, 43f, align = Paint.Align.RIGHT)
+        }
+        if (open) {
+            val result = remember(payout, pool) { payout?.receipt(pool) }
+            if (result != null && payout != null) {
+                val title = if (percent == null) "PRÊMIO DO BOLÃO" else "MEU PRÊMIO"
+                val source = payout.source(pool).uppercase() + " · ESTIMATIVA"
+                PaperStrip(56, Modifier.semantics { contentDescription = "$title, $result, $source" }) { c ->
+                    dash(c)
+                    label(c, title, 0f, 24f)
+                    label(c, result, INNER, 24f, 21f, Paint.Align.RIGHT, fit = if (percent == null) 132f else 165f)
+                    label(c, source, INNER / 2, 45f, 16f, Paint.Align.CENTER, ink.muted)
+                }
+            }
         }
         val rows = if (open) pool.games else pool.games.take(8)
         for (game in rows) {

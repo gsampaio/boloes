@@ -89,7 +89,7 @@ fun Home(
         }
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val discarding = returning && contents[active]?.let { it.name.isBlank() && it.games.isEmpty() } == true
+        val discarding = returning && contents[active]?.discardable == true
         val blankHeight = maxOf(150.dp, maxHeight - (contents.boloes.size * gap + 12).dp)
         val travel = maxHeight + 200.dp
         LazyColumn(
@@ -133,7 +133,8 @@ fun Home(
                         .clearAndSetSemantics {
                             if (enabled) {
                                 contentDescription = if (pool == null) "Novo bolão"
-                                else "${pool.name}, ${Words.games(pool.games.size)}"
+                                else "${pool.name}, ${Words.games(pool.games.size)}" +
+                                    (pool.participation?.let { ", sua participação: $it" } ?: "")
                                 if (pool != null) Lottery.tier(pool.bestHits(contents.draw))?.let {
                                     stateDescription = it
                                 }
@@ -150,7 +151,7 @@ fun Home(
                         )
                         val paper = Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true)
                         if (pool == null || hero && discarding) BlankReceipt(paper)
-                        else Receipt(pool, contents.draw, paper, open = hero, stampAlpha = { if (hero) 1 - hidden() else 1f })
+                        else Receipt(pool, contents.draw, paper, payout = contents.payout, open = hero, stampAlpha = { if (hero) 1 - hidden() else 1f })
                     }
                 }
             }

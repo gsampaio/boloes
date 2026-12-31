@@ -7,6 +7,7 @@ struct BolaoView: View {
     var state: StackState
     var landing: (game: Game.ID, state: Landing)?
     var renaming: Int
+    var sharesRequest: Int
     var ripping: Bool
     @Binding var scrolledPast: Bool
     var add: () -> Void
@@ -17,6 +18,7 @@ struct BolaoView: View {
     @State private var name = ""
     @State private var refusals = 0
     @State private var printed = 0
+    @State private var editingShares = false
 
     var body: some View {
         if let bolao = store[id] {
@@ -45,12 +47,22 @@ struct BolaoView: View {
                     naming = true
                 }
             }
+            .onChange(of: sharesRequest) { editShares() }
+            .sheet(isPresented: $editingShares) {
+                SharesView(pool: bolao, payout: store.payout)
+            }
             .onChange(of: name) { type(name) }
             .onAppear {
                 name = bolao.name.uppercased()
                 if bolao.name.isEmpty { naming = true }
             }
         }
+    }
+
+    private func editShares() {
+        naming = false
+        editingShares = true
+        Feel.key()
     }
 
     private static let top = "top"
@@ -77,7 +89,8 @@ struct BolaoView: View {
             .modifier(Shake(trigger: refusals))
             .id(Self.top)
 
-            ReceiptMeta(count: bolao.games.count, created: bolao.created)
+            ReceiptMeta(bolao: bolao)
+            PrizeLine(pool: bolao)
 
             ForEach(bolao.games) { game in
                 GameRow(game: game, draw: store.draw, landing: landing?.game == game.id ? landing?.state : nil,

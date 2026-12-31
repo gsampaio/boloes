@@ -37,10 +37,26 @@ object StoreJson {
                 Game(it.getJSONArray("numbers").numbers(), it.id())
             }
             require(games.distinctBy { it.id }.size == games.size)
-            Bolao(pool.getString("name"), games, created, pool.id())
+            val shares = (pool.opt("myShares") as? Number)?.let { value ->
+                value.toInt().takeIf { it > 0 && it.toDouble() == value.toDouble() }
+            }
+            val total = (pool.opt("totalShares") as? Number)?.let { value ->
+                value.toInt().takeIf { shares != null && it >= shares && it.toDouble() == value.toDouble() }
+            }
+            Bolao(pool.getString("name"), games, created, pool.id(), shares, total)
         }
         require(boloes.distinctBy { it.id }.size == boloes.size)
-        return Contents(boloes, if (root.isNull("draw")) null else root.getJSONArray("draw").numbers())
+        val draw = if (root.isNull("draw")) null else root.getJSONArray("draw").numbers()
+        val payout = root.optJSONObject("payout")?.let { p ->
+            runCatching {
+                val numbers = p.getJSONArray("numbers").numbers()
+                val rates = p.getJSONArray("rates")
+                val manual = p.getJSONObject("manual")
+                Payout(numbers, p.optInt("contest").takeIf { it > 0 }, p.optString("date").ifBlank { null },
+                    List(3) { rates.getLong(it) }, manual.keys().asSequence().associateWith { manual.getLong(it) })
+            }.getOrNull()?.takeIf { it.numbers == draw }
+        }
+        return Contents(boloes, draw, payout ?: draw?.let { Payout(it) })
     }
 
     fun encode(contents: Contents) = JSONObject().apply {
@@ -48,6 +64,8 @@ object StoreJson {
             JSONObject().apply {
                 put("id", pool.id)
                 put("name", pool.name)
+                pool.totalShares?.let { put("totalShares", it) }
+                pool.myShares?.let { put("myShares", it) }
                 put("created", (pool.created.epochSecond - epoch) + pool.created.nano / 1e9)
                 put("games", JSONArray(pool.games.map {
                     JSONObject().put("id", it.id).put("numbers", JSONArray(it.numbers))
@@ -55,6 +73,15 @@ object StoreJson {
             }
         }))
         contents.draw?.let { put("draw", JSONArray(it)) }
+        contents.payout?.takeIf { it.numbers == contents.draw }?.let { payout ->
+            put("payout", JSONObject().apply {
+                put("numbers", JSONArray(payout.numbers))
+                put("contest", payout.contest)
+                put("date", payout.date)
+                put("rates", JSONArray(payout.rates))
+                put("manual", JSONObject(payout.manual))
+            })
+        }
     }.toString()
 }
 

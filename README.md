@@ -26,13 +26,16 @@ A *bolão* is a group of people who play the lottery together. Each group gets a
 
 ## Using the app
 
+- Open a pool and choose **… → Minhas cotas**. Enter your shares and the total number of shares. The stack and open receipt show your percentage between the date and time only when both counts are valid. Without both counts, a winning receipt shows the pool’s prize instead of a personal estimate.
+- After checking the draw, open a winning receipt to see **Meu prêmio**. When the six numbers match Caixa's latest result, the app adds the published payouts for every winning combination in the saved games, applies your fraction and rounds to the nearest cent. Check the contest and the original ticket. The app checks every pool against the same draw.
+- In **Minhas cotas**, you can enter the entire pool's prize manually. The amount overrides the estimate for that pool until you clear it or change the draw. With no checked draw the calculator only simulates a payout. The receipt's **TOTAL** remains the cost of all bets.
 - Mark 6 to 20 numbers from 1 to 60, or choose a size under **Surpresinha** for a random game. The slip shows the odds of hitting all six. **Guardar** prints the game and updates the total.
 - Tap **Novo jogo → Vários jogos** to paste one game per line. Separate numbers with spaces or hyphens. Blank lines are ignored. Correct any invalid or duplicate game before saving the list. **Desfazer** removes the whole batch.
 - Tap a game to edit it. Swipe across it to strike it out. The receipt menu lets you rename the group or tear up the whole receipt. Tap **Desfazer** to undo a removal.
 - Tap **Conferir** and enter the six drawn numbers, or mark the box under **Último resultado** to fill in the latest draw. **Limpar** wipes the numbers and forgets the last checked draw. The printer checks games from fewest to most hits. A game with more than six numbers can win several prizes at once.
 - Tap **Pular** on the printer to skip ahead. Drag sideways to turn it, or scroll the finished roll to read earlier games. **Guardar** tears off the paper. Closing before the result is known keeps the previous draw.
 
-There are no accounts. The only network request goes to Caixa's public results service when you open **Conferir**, and it carries nothing about you or your games. Without a connection you can still mark the numbers yourself. Each app keeps the games and last completed draw in a private local JSON file. The platforms share the file format. Your data stays on the device where you entered it.
+There are no accounts. The app requests Caixa's latest public result when you open **Conferir** or open **Minhas cotas** for a winning receipt with missing rates. It sends no game, share or prize data. Without a connection you can still mark the numbers yourself. Each app keeps the games and last completed draw in a private local JSON file. The platforms share the file format. Your data stays on the device where you entered it.
 
 ## Running on Android
 

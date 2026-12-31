@@ -88,19 +88,47 @@ private struct PrintedNumber: View {
 }
 
 struct ReceiptMeta: View {
-    var count: Int
-    var created: Date
+    var bolao: Bolao
+    var stamp: CGFloat = 0
     var body: some View {
         VStack(spacing: 6) {
-            Text("BOLÃO COM \(Words.count(count, "JOGO", "JOGOS"))")
+            Text(bolao.receiptSummary).lineLimit(1).minimumScaleFactor(0.6)
+                .frame(maxWidth: 266 - 110 * stamp)
+                .offset(x: -55 * stamp)
             HStack {
-                Text(Words.day(created))
+                Text(Words.day(bolao.created))
                 Spacer()
-                Text("HORA \(Words.hour(created))")
+                if let percent = bolao.participation {
+                    Text(percent).accessibilityLabel("Sua participação: \(percent)")
+                    Spacer()
+                }
+                Text("HORA \(Words.hour(bolao.created))")
             }
         }
         .font(.thermal(21))
         .padding(.bottom, 10)
+    }
+}
+
+struct PrizeLine: View {
+    var pool: Bolao
+    @Environment(Store.self) private var store
+
+    var body: some View {
+        if let payout = store.payout, let result = payout.receipt(pool) {
+            Perforation()
+            VStack(spacing: 4) {
+                HStack {
+                    Text(pool.participation == nil ? "PRÊMIO DO BOLÃO" : "MEU PRÊMIO")
+                    Spacer()
+                    Text(result)
+                }.font(.thermal(21))
+                Text(payout.source(pool).uppercased() + " · ESTIMATIVA").font(.thermal(16)).foregroundStyle(Color.muted)
+            }
+            .lineLimit(1).minimumScaleFactor(0.55)
+            .padding(.vertical, 8)
+            .accessibilityElement(children: .combine)
+        }
     }
 }
 
@@ -154,6 +182,7 @@ struct Receipt: View {
     var stamp: CGFloat = 1
 
     var body: some View {
+        let tier = Lottery.tierName(bolao.bestHits(draw))
         VStack(spacing: 0) {
             HStack(spacing: 8) {
                 if !open || !bolao.name.isEmpty { Clover().frame(width: 32, height: 32) }
@@ -162,7 +191,10 @@ struct Receipt: View {
                     .font(.title(Typeface.titleSize(bolao.name))).lineLimit(1).minimumScaleFactor(0.5)
             }
             .frame(height: 48)
-            ReceiptMeta(count: bolao.games.count, created: bolao.created)
+            ReceiptMeta(bolao: bolao, stamp: tier == nil ? 0 : stamp)
+            if limit == nil {
+                PrizeLine(pool: bolao)
+            }
             ForEach(bolao.games.prefix(limit ?? .max)) { game in
                 Perforation()
                 NumberGrid(numbers: game.numbers, draw: draw).padding(.vertical, 8)
@@ -176,8 +208,8 @@ struct Receipt: View {
         .foregroundStyle(Color.ink)
         .receiptPaper()
         .overlay(alignment: .topTrailing) {
-            if let tier = Lottery.tierName(bolao.bestHits(draw)) {
-                Stamp(text: tier.uppercased()).offset(x: -26, y: 74).opacity(stamp)
+            if let tier {
+                Stamp(text: tier.uppercased()).offset(x: -28, y: 72).opacity(stamp)
             }
         }
     }

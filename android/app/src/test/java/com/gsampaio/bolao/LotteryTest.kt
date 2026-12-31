@@ -17,6 +17,17 @@ import kotlin.random.Random
 class LotteryTest {
     private val draw = (1..6).toList()
 
+    @Test fun participationDistinguishesMissingAndFullOwnership() {
+        assertNull(Bolao().participation)
+        assertNull(Words.participation(2, 1))
+        assertEquals("12,5%", Words.participation(1, 8))
+        assertEquals("33,33%", Words.participation(1, 3))
+        assertEquals("3,13%", Words.participation(1, 32))
+        assertEquals("<0,01%", Words.participation(1, 100_000))
+        assertEquals(">99,99%", Words.participation(99_999, 100_000))
+        assertEquals("100%", Words.participation(10, 10))
+    }
+
     @Test fun oddsAndPriceMatchThePrintedGames() {
         assertEquals(50_063_860L, Lottery.odds(6))
         assertEquals(7_151_980L, Lottery.odds(7))
@@ -96,6 +107,24 @@ class LotteryTest {
         assertEquals(Contents(), StoreJson.decode("""{"boloes":[]}"""))
         assertThrows(IllegalArgumentException::class.java) { StoreJson.decode(source.replace("5,6", "5,5")) }
         assertThrows(IllegalArgumentException::class.java) { StoreJson.decode(source.replace("5,6", "5,5.5")) }
+    }
+
+    @Test fun optionalSharesRoundTripAndNeverDiscardGames() {
+        for (text in listOf("", "0", "1.2", "-1", "+2", "2147483648", "2a")) assertNull(Words.shareCount(text))
+        assertEquals(2, Words.shareCount("002"))
+        val pool = Bolao("Sorte", listOf(Game(draw)), Instant.EPOCH, myShares = 1)
+        assertEquals("BOLÃO COM 1 JOGO", pool.receiptSummary)
+        assertNull(pool.participation)
+        val contents = Contents(listOf(pool), draw)
+        val json = StoreJson.encode(contents)
+        assertEquals(contents, StoreJson.decode(json))
+        val old = contents.copy(boloes = listOf(pool.copy(myShares = null)))
+        assertFalse(StoreJson.encode(old).contains("myShares"))
+        for (value in listOf("0", "-1", "1.25", "2147483648", "true", "null", "\"bad\"")) {
+            assertEquals(old, StoreJson.decode(json.replace("\"myShares\":1", "\"myShares\":$value")))
+        }
+        val draft = Bolao(myShares = 2)
+        assertEquals(draft.copy(name = "Bolão"), draft.closed())
     }
 
     @Test fun readsTheLatestDrawAndRefusesAnythingElse() {

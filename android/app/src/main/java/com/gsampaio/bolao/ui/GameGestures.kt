@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import com.gsampaio.bolao.LocalFeedback
 import com.gsampaio.bolao.Sound
+import com.gsampaio.bolao.model.Payout
 import com.gsampaio.bolao.model.Bolao
 import com.gsampaio.bolao.model.Game
 import com.gsampaio.bolao.model.Words
@@ -138,7 +139,7 @@ fun Modifier.gameInteractions(
 }
 
 @Composable
-fun TornReceipt(pool: Bolao, draw: List<Int>?, onTorn: () -> Unit) {
+fun TornReceipt(pool: Bolao, draw: List<Int>?, payout: Payout?, onTorn: () -> Unit) {
     val still = LocalReducedMotion.current
     val feedback = LocalFeedback.current
     val elapsed = remember { Animatable(0f) }
@@ -153,7 +154,7 @@ fun TornReceipt(pool: Bolao, draw: List<Int>?, onTorn: () -> Unit) {
     Box(Modifier.shake(1)) {
         for (top in listOf(true, false)) {
             Receipt(
-                pool, draw, open = true, stampAlpha = { 0f },
+                pool, draw, payout = payout, open = true, stampAlpha = { 0f },
                 modifier = Modifier.graphicsLayer {
                     val t = elapsed.value * 790
                     val gap = (t / 200).coerceIn(0f, 1f)

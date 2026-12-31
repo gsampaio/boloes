@@ -14,10 +14,46 @@ nonisolated struct Bolao: Codable, Identifiable, Equatable, Sendable {
     var name: String
     var created = Date.now
     var games: [Game] = []
+    var myShares: Int?
+    var totalShares: Int?
+
+    var participation: String? { Words.participation(myShares, totalShares) }
+
+    static func shareCount(_ text: String) -> Int? {
+        guard text.utf8.allSatisfy({ (48...57).contains($0) }),
+              let value = Int32(text), value > 0 else { return nil }
+        return Int(value)
+    }
+
+    var receiptSummary: String {
+        "BOLÃO COM \(Words.count(games.count, "JOGO", "JOGOS"))"
+    }
+
+    var accessibilitySummary: String {
+        let count = Words.count(games.count, "jogo", "jogos")
+        return "\(name), \(count)" + (participation.map { ", sua participação: \($0)" } ?? "")
+    }
 
     func bestHits(_ draw: [Int]?) -> Int {
         guard let draw else { return 0 }
         return games.map { $0.hits(draw) }.max() ?? 0
+    }
+}
+
+extension Bolao {
+    nonisolated init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(UUID.self, forKey: .id)
+        name = try values.decode(String.self, forKey: .name)
+        created = try values.decode(Date.self, forKey: .created)
+        games = try values.decode([Game].self, forKey: .games)
+        // Missing or malformed optional metadata must not cost the user their games.
+        if let shares = try? values.decode(Int32.self, forKey: .myShares), shares > 0 {
+            myShares = Int(shares)
+            if let total = try? values.decode(Int32.self, forKey: .totalShares), total >= shares {
+                totalShares = Int(total)
+            }
+        }
     }
 }
 
@@ -76,6 +112,17 @@ nonisolated enum Words {
             let name = (Lottery.tierName(prize.hits) ?? "").uppercased()
             return count(prize.count, name, name + "S")
         }.joined(separator: " + ")
+    }
+
+    static func participation(_ mine: Int?, _ total: Int?) -> String? {
+        guard let mine, let total, mine > 0, mine <= total, total <= Int32.max else { return nil }
+        if mine == total { return "100%" }
+        let points = (mine * 10_000 + total / 2) / total
+        if points == 0 { return "<0,01%" }
+        if points == 10_000 { return ">99,99%" }
+        if points % 100 == 0 { return "\(points / 100)%" }
+        let fraction = points % 10 == 0 ? String(points % 100 / 10) : two(points % 100)
+        return "\(points / 100),\(fraction)%"
     }
 
     static func day(_ date: Date) -> String {
