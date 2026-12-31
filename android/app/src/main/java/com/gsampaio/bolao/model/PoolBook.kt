@@ -16,14 +16,14 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.concurrent.Executors
 
-class Removal(val message: String, internal val restore: (Contents) -> Contents)
+class UndoAction(val message: String, internal val restore: (Contents) -> Contents)
 
 class PoolBook : ViewModel() {
     var contents by mutableStateOf<Contents?>(null)
         private set
     var error by mutableStateOf<String?>(null)
         private set
-    var removal by mutableStateOf<Removal?>(null)
+    var undoAction by mutableStateOf<UndoAction?>(null)
         private set
 
     var latest by mutableStateOf<Latest>(Latest.Loading)
@@ -86,12 +86,25 @@ class PoolBook : ViewModel() {
     fun update(id: String, change: (Bolao) -> Bolao?) = change { it.replace(id, change) }
 
     // Retain one undo across configuration changes, without keeping any Views alive.
+    fun addBatch(poolId: String, numbers: List<List<Int>>) {
+        if (numbers.isEmpty()) return
+        val added = numbers.map { Game(it) }
+        update(poolId) { it.copy(games = it.games + added) }
+        val ids = added.mapTo(mutableSetOf()) { it.id }
+        val message = if (added.size == 1) "1 jogo guardado" else "${added.size} jogos guardados"
+        undoAction = UndoAction(message) { current ->
+            current.replace(poolId) { pool ->
+                pool.copy(games = pool.games.filterNot { it.id in ids })
+            }
+        }
+    }
+
     fun strike(poolId: String, gameId: String) {
         val games = contents?.get(poolId)?.games ?: return
         val index = games.indexOfFirst { it.id == gameId }
         val removed = games.getOrNull(index) ?: return
         update(poolId) { it.copy(games = games.toMutableList().apply { removeAt(index) }) }
-        removal = Removal("Jogo riscado") { current ->
+        undoAction = UndoAction("Jogo riscado") { current ->
             current.replace(poolId) { pool ->
                 pool.copy(games = pool.games.toMutableList().apply { add(minOf(index, size), removed) })
             }
@@ -103,18 +116,18 @@ class PoolBook : ViewModel() {
         val index = pools.indexOfFirst { it.id == poolId }
         val removed = pools.getOrNull(index) ?: return
         update(poolId) { null }
-        removal = Removal("Bolão rasgado") { current ->
+        undoAction = UndoAction("Bolão rasgado") { current ->
             current.copy(boloes = current.boloes.toMutableList().apply { add(minOf(index, size), removed) })
         }
     }
 
     fun undo() {
-        val action = removal ?: return
-        removal = null
+        val action = undoAction ?: return
+        undoAction = null
         change(action.restore)
     }
 
-    fun dismissUndo() { removal = null }
+    fun dismissUndo() { undoAction = null }
 
     fun acknowledge() {
         error = null

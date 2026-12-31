@@ -118,7 +118,7 @@ struct BolaoView: View {
 
     /// Names are always printed in capitals, whatever the keyboard sends.
     private func type(_ new: String) {
-        let printable = String(new.uppercased().prefix(18))
+        let printable = String(new.uppercased().prefix(22))
         if printable != new { name = printable }
         guard let old = store[id]?.name, printable != old.uppercased() else { return }
         store.update(id) { $0.name = printable }

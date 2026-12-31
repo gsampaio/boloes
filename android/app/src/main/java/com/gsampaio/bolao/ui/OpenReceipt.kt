@@ -204,7 +204,7 @@ private fun NameField(pool: Bolao, request: FocusRequester, refused: Int, onType
             onValueChange = { value ->
                 val upper = value.text.uppercase(Words.locale)
                 letters.setText(upper)
-                val boundary = letters.next(18)
+                val boundary = letters.next(22)
                 val text = if (boundary == BreakIterator.DONE) upper else upper.take(boundary)
                 if (text != input.text) onType(text)
                 input = value.copy(text = text)

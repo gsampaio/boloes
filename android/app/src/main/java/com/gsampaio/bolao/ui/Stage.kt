@@ -55,6 +55,7 @@ fun Stage(book: PoolBook, contents: Contents) {
     // Only a slip that is still being edited should reopen after rotation.
     // A saved slip remains on screen just long enough for the number flight.
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    var showingBatch by rememberSaveable { mutableStateOf(false) }
     var outgoing by remember { mutableStateOf<String?>(null) }
     val slip = editing ?: outgoing
     var check by rememberSaveable { mutableStateOf<IntArray?>(null) }
@@ -237,6 +238,7 @@ fun Stage(book: PoolBook, contents: Contents) {
             Toolbar(
                 title, home, pool != null && slip == null, slip == DRAW, contents.hasGames, marked, enabled,
                 back = { feedback.play(Sound.KEY); back() },
+                batch = if (slip == NEW) ({ feedback.play(Sound.KEY); showingBatch = true }) else null,
                 rename = { rename++ },
                 rip = {
                     focus.clearFocus()
@@ -327,7 +329,18 @@ fun Stage(book: PoolBook, contents: Contents) {
                 if (landing === flight) { landing = null; flying = false }
             }
         }
-        UndoBar(book.removal, Modifier.align(Alignment.BottomCenter), book::undo, book::dismissUndo)
+        if (showingBatch && editing == NEW && pool != null) {
+            BatchDialog(
+                existing = pool.games,
+                dismiss = { showingBatch = false },
+                save = { numbers ->
+                    showingBatch = false
+                    back()
+                    book.addBatch(pool.id, numbers)
+                },
+            )
+        }
+        UndoBar(book.undoAction, Modifier.align(Alignment.BottomCenter), book::undo, book::dismissUndo)
         check?.let { numbers ->
             val draw = numbers.toList()
             val entries = remember(contents.boloes, draw) { Lottery.entries(contents.boloes, draw) }
@@ -337,7 +350,7 @@ fun Stage(book: PoolBook, contents: Contents) {
 }
 
 @Composable
-private fun UndoBar(undo: Removal?, modifier: Modifier, restore: () -> Unit, dismiss: () -> Unit) {
+private fun UndoBar(undo: UndoAction?, modifier: Modifier, restore: () -> Unit, dismiss: () -> Unit) {
     val feedback = LocalFeedback.current
     val accessibility = LocalAccessibilityManager.current
     val ink = LocalInk.current

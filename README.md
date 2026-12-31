@@ -4,7 +4,7 @@
 
 <p align="center">Keep your lottery pools on Android or iPhone and check every game against a draw.</p>
 
-A *bolão* is a group of people who play the lottery together. Each group gets a receipt. Tap the blank paper to start a new one, name it, then tap **Novo jogo** to mark a slip. The interface is in Brazilian Portuguese.
+A *bolão* is a group of people who play the lottery together. Each group gets a receipt. Tap the blank paper to start a new one, give it a name of up to 22 characters, then tap **Novo jogo** to mark a slip. The interface is in Brazilian Portuguese.
 
 ## Android
 
@@ -27,6 +27,7 @@ A *bolão* is a group of people who play the lottery together. Each group gets a
 ## Using the app
 
 - Mark 6 to 20 numbers from 1 to 60, or choose a size under **Surpresinha** for a random game. The slip shows the odds of hitting all six. **Guardar** prints the game and updates the total.
+- Tap **Novo jogo → Vários jogos** to paste one game per line. Separate numbers with spaces or hyphens. Blank lines are ignored. Correct any invalid or duplicate game before saving the list. **Desfazer** removes the whole batch.
 - Tap a game to edit it. Swipe across it to strike it out. The receipt menu lets you rename the group or tear up the whole receipt. Tap **Desfazer** to undo a removal.
 - Tap **Conferir** and enter the six drawn numbers, or mark the box under **Último resultado** to fill in the latest draw. **Limpar** wipes the numbers and forgets the last checked draw. The printer checks games from fewest to most hits. A game with more than six numbers can win several prizes at once.
 - Tap **Pular** on the printer to skip ahead. Drag sideways to turn it, or scroll the finished roll to read earlier games. **Guardar** tears off the paper. Closing before the result is known keeps the previous draw.

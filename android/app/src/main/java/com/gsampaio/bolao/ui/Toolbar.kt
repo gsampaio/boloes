@@ -19,7 +19,7 @@ import com.gsampaio.bolao.ui.theme.LocalInk
 @Composable
 fun Toolbar(
     title: String, home: Boolean, receipt: Boolean, draw: Boolean, canCheck: Boolean, canClear: Boolean, enabled: Boolean,
-    back: () -> Unit, rename: () -> Unit, rip: () -> Unit, check: () -> Unit, clear: () -> Unit,
+    batch: (() -> Unit)?, back: () -> Unit, rename: () -> Unit, rip: () -> Unit, check: () -> Unit, clear: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     val ink = LocalInk.current
@@ -61,6 +61,9 @@ fun Toolbar(
                         onClick = { menu = false; rip() },
                     )
                 }
+            }
+            batch != null -> TextButton(onClick = batch, enabled = enabled) {
+                Text("Vários jogos", fontSize = 15.sp)
             }
             draw -> TextButton(
                 onClick = clear,

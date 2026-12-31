@@ -74,16 +74,43 @@ class BoloesTest {
         tap("EQUIPE DO MÊS, 0 jogos")
         tap("Mais opções")
         button("Renomear").performClick()
-        ui.onNode(hasSetTextAction()).assertIsFocused().performTextReplacement("1234567890123456789")
-        ui.onNode(hasSetTextAction()).assertTextContains("123456789012345678")
+        ui.onNode(hasSetTextAction()).assertIsFocused().performTextReplacement("biscoito da sorte 2025X")
+        ui.onNode(hasSetTextAction()).assertTextContains("BISCOITO DA SORTE 2025")
         tap("Mais opções")
         button("Rasgar bolão").performClick()
         waitFor(hasText("Desfazer"))
-        ui.onNodeWithContentDescription("123456789012345678, 0 jogos").assertDoesNotExist()
+        ui.onNodeWithContentDescription("BISCOITO DA SORTE 2025, 0 jogos").assertDoesNotExist()
         activity.recreate()
         waitFor(hasText("Bolão rasgado"))
         button("Desfazer").performClick()
-        ui.onNodeWithContentDescription("123456789012345678, 0 jogos").assertExists()
+        ui.onNodeWithContentDescription("BISCOITO DA SORTE 2025, 0 jogos").assertExists()
+    }
+
+    @Test fun batchValidatesBeforeSavingAndUndoOnlyRemovesNewGames() = demo { activity ->
+        tap("Eu e a Vó, 1 jogo")
+        tap("Novo jogo")
+        mark(4)
+        button("Vários jogos").performClick()
+        button("Guardar jogos").assertIsNotEnabled()
+        button("Cancelar").performClick()
+        ui.onNodeWithContentDescription("4").assertIsSelected()
+        button("Vários jogos").performClick()
+        val editor = ui.onNodeWithContentDescription("Jogos, um por linha")
+        editor.performTextReplacement("1 2 3 4 5 6\n\n56-51-45-25-19-16-05-04-01")
+        ui.onNodeWithText("Linha 3 · Esse jogo já está no bolão.").assertIsDisplayed()
+        button("Guardar jogos").assertIsNotEnabled()
+        editor.performTextReplacement("60 01 12 23 34 45\n05-14-22-38-41-60\n\n7 - 8 9-10 11 12")
+        activity.recreate()
+        waitFor(hasText("Guardar 3 jogos"))
+        button("Guardar 3 jogos").assertIsDisplayed().performClick()
+        waitFor(hasContentDescription("BOLÃO COM 4 JOGOS", substring = true))
+        ui.onNodeWithContentDescription("1, 12, 23, 34, 45, 60").assertExists()
+        ui.onNodeWithContentDescription("5, 14, 22, 38, 41, 60").assertExists()
+        ui.onNodeWithContentDescription("7, 8, 9, 10, 11, 12").assertExists()
+        ui.onNode(hasContentDescription("522,00", substring = true)).assertExists()
+        button("Desfazer").performClick()
+        ui.onNode(hasContentDescription("BOLÃO COM 1 JOGO,", substring = true)).assertExists()
+        ui.onNodeWithContentDescription("1, 4, 5, 16, 19, 25, 45, 51, 56").assertExists()
     }
 
     @Test fun editDuplicateGuardStrikeAndUndo() = demo {
@@ -99,6 +126,7 @@ class BoloesTest {
         waitFor(hasContentDescription(added))
         tap(added)
         ui.onNodeWithText("Jogo 11").assertExists()
+        button("Vários jogos").assertDoesNotExist()
         mark(11)
         button("Guardar").performClick()
         val edited = "4, 11, 21, 26, 35, 37, 52"
@@ -233,6 +261,7 @@ class BoloesTest {
 
     @Test fun clearingForgetsTheCheckedDraw() = demo {
         button("Conferir").performClick()
+        button("Vários jogos").assertDoesNotExist()
         button("Limpar").assertIsNotEnabled()
         mark(5, 19, 34, 42, 54, 55)
         button("Conferir").performClick()

@@ -59,7 +59,9 @@ enum Typeface {
 
     /// Names shrink to fit the width of the receipt.
     static func titleSize(_ name: String) -> CGFloat {
-        min(31, max(15, (226 / CGFloat(max(5, name.count)) / 0.72).rounded(.down)))
+        let size = min(31, max(15, (226 / CGFloat(max(5, name.count)) / 0.72).rounded(.down)))
+        let width = (name as NSString).size(withAttributes: [.font: title(size)]).width
+        return width > 226 ? (size * 226 / width).rounded(.down) : size
     }
 }
 

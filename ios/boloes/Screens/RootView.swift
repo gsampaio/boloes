@@ -49,7 +49,8 @@ struct RootView: View {
                         }
                         if let slip {
                             SlipView(kind: slip.kind, name: slipName(slip), start: slipStart(slip),
-                                     taken: slipTaken(slip), forget: { store.draw = nil }) { save(slip, $0, from: $1) }
+                                     taken: slipTaken(slip), forget: { store.draw = nil },
+                                     saveBatch: { saveBatch(slip, $0) }) { save(slip, $0, from: $1) }
                                 .offset(x: stack.shift, y: slipPull * (slip.from == nil ? -1 : 1) * (geo.size.height + 200))
                                 .overlay(alignment: .leading) { backEdge(geo.size.width) }
                                 .id(slip.id)
@@ -304,6 +305,17 @@ struct RootView: View {
         guard let bolao = bolao(slip) else { return [] }
         if case .edit(_, let game) = slip.kind { return bolao.games.filter { $0.id != game }.map(\.numbers) }
         return bolao.games.map(\.numbers)
+    }
+
+    private func saveBatch(_ slip: Slip, _ numbers: [[Int]]) {
+        guard case .new(let id) = slip.kind, !numbers.isEmpty else { return }
+        let games = numbers.map { Game(numbers: $0) }
+        store.update(id) { $0.games.append(contentsOf: games) }
+        closeSlip()
+        show(Words.count(games.count, "jogo guardado", "jogos guardados")) {
+            let ids = Set(games.map(\.id))
+            withAnimation(.slide) { store.update(id) { $0.games.removeAll { ids.contains($0.id) } } }
+        }
     }
 
     private func save(_ slip: Slip, _ numbers: [Int], from: [Int: CGPoint]) {

@@ -8,10 +8,12 @@ struct SlipView: View {
     var taken: [[Int]]
     /// The saved result was wiped off the slip.
     var forget: () -> Void
+    var saveBatch: ([[Int]]) -> Void
     var save: ([Int], [Int: CGPoint]) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var picked: Set<Int> = []
+    @State private var showingBatch = false
     @State private var quickSize: Int?
     @State private var voiding = false
     @State private var wave = Wave()
@@ -52,7 +54,17 @@ struct SlipView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Limpar", action: wipe).disabled(picked.isEmpty)
                 }
+            } else if case .new = kind {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Vários jogos") {
+                        Feel.key()
+                        showingBatch = true
+                    }
+                }
             }
+        }
+        .sheet(isPresented: $showingBatch) {
+            BatchView(taken: taken, save: saveBatch)
         }
     }
 
